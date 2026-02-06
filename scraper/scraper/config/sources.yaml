@@ -1,0 +1,188 @@
+branches:
+  - id: balikpapan
+    name: Balikpapan
+
+sources:
+  - id: prokal_balikpapan
+    branch_id: balikpapan
+    name: Prokal - Balikpapan
+    base_url: "https://www.prokal.co"
+    enabled: true
+
+    entry_points:
+      - url: "https://www.prokal.co/balikpapan/"
+        type: "html"
+      - url: "https://www.prokal.co/prokal-balikpapan/"
+        type: "html"
+
+    fetch:
+      engine: "static" # static|js
+      fallback_to_js: true
+      timeout_sec: 15
+      retries: 2
+      rate_limit_ms: 1200
+      headers:
+        User-Agent: "Mozilla/5.0 ..."
+        Accept-Language: "id-ID,id;q=0.9,en;q=0.8"
+
+    list:
+      html:
+        extract_links:
+          selector: 'a.latest__link, a[href*="/balikpapan/"], a[href*="/prokal-balikpapan/"]'
+          url_regex_allow: "^https?://(?:www\\.)?prokal\\.co/(?:balikpapan|prokal-balikpapan)/\\d{6,}/"
+          url_regex_deny: "/tag/|/kategori/|#|\\?amp"
+
+    article:
+      selectors:
+        canonical: ['link[rel="canonical"]']
+        title: ['meta[property="og:title"]', "h1"]
+        published_at:
+          [
+            'meta[name="content_PublishedDate"]',
+            'meta[property="article:published_time"]',
+            "time[datetime]",
+          ]
+        thumbnail: ['meta[property="og:image"]']
+        author: ['meta[name="content_Author"]']
+        content:
+          ["article.read__content", "article", ".post-content", ".content"]
+
+    cleaning:
+      remove_selectors:
+        [
+          "script",
+          "style",
+          "noscript",
+          "iframe",
+          ".ads",
+          ".social",
+          ".tag__list",
+          ".recomend",
+          ".most",
+          ".disclaimer",
+        ]
+      stop_phrases:
+        [
+          "Baca juga",
+          "Artikel Terkait",
+          "Simak juga",
+          "Ikuti kami",
+          "Follow kami",
+          "Subscribe",
+          "Editor:",
+          "Reporter:",
+          "Penulis:",
+          "Dilarang mengambil",
+          "Dilarang mengutip",
+          "BALIKPAPAN.PROKAL.co-",
+        ]
+      normalize_whitespace: true
+
+    validation:
+      min_words: 120
+
+    pagination:
+      enabled: true
+      next_selector: 'a.next, a[rel="next"], -soup-contains("Next")'
+      page_param: "page"
+      max_pages: 3
+      stop_if_no_new_links: true
+
+    limits:
+      max_articles_per_run: 50
+
+  - id: antara_kaltim_balikpapan
+    branch_id: balikpapan
+    name: ANTARA Kaltim - Balikpapan
+    base_url: "https://kaltim.antaranews.com"
+    enabled: true
+
+    entry_points:
+      - url: "https://kaltim.antaranews.com/rss/balikpapan.xml"
+        type: "rss"
+      - url: "https://kaltim.antaranews.com/seputar-kaltim/balikpapan"
+        type: "html"
+
+    fetch:
+      engine: "static"
+      fallback_to_js: true
+      timeout_sec: 15
+      retries: 2
+      rate_limit_ms: 1200
+      headers:
+        User-Agent: "Mozilla/5.0 ..."
+        Accept: "application/rss+xml, application/xml;q=0.9, text/html;q=0.8"
+
+    list:
+      rss:
+        fields:
+          url: "link"
+          title: "title"
+          published_at: "pubDate"
+          description: "description"
+      html:
+        extract_links:
+          selector: 'a[href*="/berita/"]'
+          url_regex_allow: "/berita/\\d+/"
+          url_regex_deny: "/foto/|/video/"
+
+    article:
+      selectors:
+        canonical: ['link[rel="canonical"]']
+        title: ['meta[property="og:title"]', "h1"]
+        published_at:
+          [
+            'meta[itemprop="datePublished"]',
+            'meta[property="article:published_time"]',
+            "time[datetime]",
+          ]
+        thumbnail: ['meta[property="og:image"]']
+        content: [".post-content", "article", ".content"]
+
+    cleaning:
+      remove_selectors:
+        [
+          "script",
+          "style",
+          "noscript",
+          "iframe",
+          ".ads",
+          ".adsbygoogle",
+          ".social-share",
+          ".related",
+          ".rrssb-buttons",
+          ".quote_old",
+          ".simple-share",
+          ".tags-wrapper",
+        ]
+      stop_phrases:
+        [
+          "Baca juga",
+          "Berita Terkait",
+          "Artikel Terkait",
+          "Simak juga",
+          "Ikuti kami",
+          "Follow kami",
+          "Subscribe",
+          "Editor :",
+          "Reporter:",
+          "Pewarta:",
+          "Penulis:",
+          "COPYRIGHT",
+          "Dilarang keras",
+          "Balikpapan (ANTARA) -",
+        ]
+      normalize_whitespace: true
+
+    validation:
+      min_words: 120
+
+    pagination:
+      enabled: true
+      next_selector: 'a.next, a[rel="next"], .pagination a:last-child'
+      page_param: "page"
+      max_pages: 3
+      stop_if_no_new_links: true
+
+    limits:
+      max_articles_per_run: 50
