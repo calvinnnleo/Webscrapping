@@ -43,18 +43,23 @@ config = PipelineConfig(
 
 pipeline = ScrapingPipeline(
     config=config,
-    sources_config_path="scraper/config/sources.yaml",
+    sources_config_path=os.path.join(
+        os.path.dirname(__file__), "scraper", "config", "sources.yaml"
+    ),
 )
 
-print("\n[3] Running pipeline for prokal_balikpapan...")
-metrics = pipeline.run_source("prokal_balikpapan")
-print(f"\n[4] Results:")
-print(f"    URLs discovered:  {metrics.urls_discovered}")
-print(f"    URLs new:         {metrics.urls_new}")
-print(f"    Articles success: {metrics.articles_successful}")
-print(f"    Articles failed:  {metrics.articles_failed}")
-print(f"    Saved to DB:      {metrics.saved_to_db}")
-print(f"    Errors:           {metrics.errors}")
+sources_to_run = ["kompas_balikpapan", "antara_kaltim_balikpapan", "prokal_balikpapan"]
+
+for source_id in sources_to_run:
+    print(f"\n[3] Running pipeline for {source_id}...")
+    metrics = pipeline.run_source(source_id)
+    print(f"\n[4] Results for {source_id}:")
+    print(f"    URLs discovered:  {metrics.urls_discovered}")
+    print(f"    URLs new:         {metrics.urls_new}")
+    print(f"    Articles success: {metrics.articles_successful}")
+    print(f"    Articles failed:  {metrics.articles_failed}")
+    print(f"    Saved to DB:      {metrics.saved_to_db}")
+    print(f"    Errors:           {metrics.errors}")
 
 # Step 4: Verify data in DB
 with engine.connect() as conn:
