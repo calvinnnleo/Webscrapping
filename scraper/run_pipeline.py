@@ -48,7 +48,16 @@ pipeline = ScrapingPipeline(
     ),
 )
 
-sources_to_run = ["kompas_balikpapan", "antara_kaltim_balikpapan", "prokal_balikpapan"]
+sources_to_run = [
+    # Balikpapan
+    # "kompas_balikpapan",
+    # "antara_kaltim_balikpapan",
+    # "prokal_balikpapan",
+    # # Makassar
+    # "kompas_makassar",
+    # "antara_sulsel_makassar",
+    "cnn_indonesia_makassar",
+]
 
 for source_id in sources_to_run:
     print(f"\n[3] Running pipeline for {source_id}...")

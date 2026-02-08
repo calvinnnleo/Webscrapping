@@ -12,6 +12,9 @@ FetchEngine = Literal["static", "js"]
 class Branch(BaseModel):
     id: str = Field(min_length=1)
     name: str = Field(min_length=1)
+    keywords: List[str] = Field(
+        default_factory=list
+    )  # Keywords to detect branch in title/content
 
 
 class EntryPoint(BaseModel):
@@ -72,6 +75,8 @@ class ArticleSelectors(BaseModel):
     canonical: List[str] = Field(default_factory=list)
     title: List[str] = Field(default_factory=list)
     published_at: List[str] = Field(default_factory=list)
+    thumbnail: List[str] = Field(default_factory=list)
+    author: List[str] = Field(default_factory=list)
     content: List[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -95,10 +100,14 @@ class CleaningConfig(BaseModel):
 
 class ValidationConfig(BaseModel):
     min_words: int = Field(default=80, ge=0, le=10_000)
+    require_branch_mention: bool = (
+        True  # If True, article must mention branch region in title/content
+    )
 
 
 class ClassificationConfig(BaseModel):
     """Keyword-based classification settings."""
+
     enabled: bool = True
     # Custom keywords to add to defaults (merged, not replaced)
     extra_tag_keywords: Dict[str, List[str]] = Field(default_factory=dict)
@@ -109,11 +118,12 @@ class ClassificationConfig(BaseModel):
 
 class PaginationConfig(BaseModel):
     """Pagination rules for list pages."""
+
     enabled: bool = False
-    next_selector: Optional[str] = None          # CSS selector for "Next" link
-    page_param: Optional[str] = None             # query param e.g. "page", "p"
+    next_selector: Optional[str] = None  # CSS selector for "Next" link
+    page_param: Optional[str] = None  # query param e.g. "page", "p"
     max_pages: int = Field(default=3, ge=1, le=50)
-    stop_if_no_new_links: bool = True            # stop if page yields 0 new URLs
+    stop_if_no_new_links: bool = True  # stop if page yields 0 new URLs
 
 
 class LimitsConfig(BaseModel):
@@ -142,9 +152,13 @@ class SourceConfig(BaseModel):
         types = {ep.type for ep in self.entry_points}
         # If entry_points contain rss but list.rss is missing -> invalid
         if "rss" in types and not self.list.rss:
-            raise ValueError(f"source {self.id}: has RSS entry_point but list.rss not configured")
+            raise ValueError(
+                f"source {self.id}: has RSS entry_point but list.rss not configured"
+            )
         if "html" in types and not self.list.html:
-            raise ValueError(f"source {self.id}: has HTML entry_point but list.html not configured")
+            raise ValueError(
+                f"source {self.id}: has HTML entry_point but list.html not configured"
+            )
         return self
 
 
@@ -164,5 +178,7 @@ class SourcesRootConfig(BaseModel):
 
         for s in self.sources:
             if s.branch_id not in branch_ids:
-                raise ValueError(f"source {s.id}: branch_id '{s.branch_id}' not found in branches")
+                raise ValueError(
+                    f"source {s.id}: branch_id '{s.branch_id}' not found in branches"
+                )
         return self

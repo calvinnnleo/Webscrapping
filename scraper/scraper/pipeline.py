@@ -370,12 +370,30 @@ class ScrapingPipeline:
         """Save extracted articles to database."""
         saved = 0
         skipped = 0
+        skipped_no_branch = 0
 
         # Allowed tags - article must have at least one to be saved
         allowed_tags = {"Weather", "Industry", "Policy", "Economy"}
 
+        # Get branch keywords for content filtering
+        branch_keywords = []
+        if self.resolver and source.validation.require_branch_mention:
+            branch_keywords = self.resolver.get_branch_keywords(source.branch_id)
+
         for article in extraction_result.articles:
             try:
+                # Branch content filter - check if title/content mentions branch
+                if branch_keywords:
+                    combined_text = (
+                        f"{article.title or ''} {article.content_text}".lower()
+                    )
+                    if not any(kw in combined_text for kw in branch_keywords):
+                        logger.debug(
+                            f"Skipping: doesn't mention branch region ({source.branch_id}): {article.url}"
+                        )
+                        skipped_no_branch += 1
+                        continue
+
                 # Skip articles that don't have any relevant tag
                 article_tags = set(article.tags) if article.tags else set()
                 relevant_tags = article_tags & allowed_tags  # intersection
@@ -423,7 +441,9 @@ class ScrapingPipeline:
         metrics.saved_to_db = saved
         metrics.skipped_duplicate = skipped
 
-        logger.info(f"Storage: {saved} saved, {skipped} skipped")
+        logger.info(
+            f"Storage: {saved} saved, {skipped} skipped, {skipped_no_branch} filtered (no branch mention)"
+        )
 
 
 def create_pipeline(

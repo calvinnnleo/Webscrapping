@@ -1,51 +1,81 @@
-branches:
+﻿branches:
   - id: balikpapan
     name: Balikpapan
+    keywords:
+      - balikpapan
+      - kaltim
+      - kalimantan timur
+      - east kalimantan
+      - sepinggan
+      - kariangau
+      - semayang
+
+  - id: makassar
+    name: Makassar
+    keywords:
+      - makassar
+      - sulsel
+      - sulawesi selatan
+      - south sulawesi
+      - ujung pandang
+      - hasanuddin
+      - losari
+
+  - id: medan
+    name: Medan
+    keywords:
+      - medan
+      - sumut
+      - sumatera utara
+      - north sumatra
+      - belawan
+      - kualanamu
+      - deli serdang
+
+# ==================== BALIKPAPAN SOURCES ====================
 
 sources:
-  - id: prokal_balikpapan
+  - id: kompas_balikpapan
     branch_id: balikpapan
-    name: Prokal - Balikpapan
-    base_url: "https://www.prokal.co"
+    name: Kompas - Balikpapan
+    base_url: "https://kompas.com"
     enabled: true
 
     entry_points:
-      - url: "https://www.prokal.co/balikpapan/"
-        type: "html"
-      - url: "https://www.prokal.co/prokal-balikpapan/"
+      - url: "https://balikpapan.kompas.com/"
         type: "html"
 
     fetch:
-      engine: "static" # static|js
+      engine: "static"
       fallback_to_js: true
       timeout_sec: 15
       retries: 2
-      rate_limit_ms: 1200
+      rate_limit_ms: 1500
       headers:
-        User-Agent: "Mozilla/5.0 ..."
+        User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
         Accept-Language: "id-ID,id;q=0.9,en;q=0.8"
 
     list:
       html:
         extract_links:
-          selector: 'a.latest__link, a[href*="/balikpapan/"], a[href*="/prokal-balikpapan/"]'
-          url_regex_allow: "^https?://(?:www\\.)?prokal\\.co/(?:balikpapan|prokal-balikpapan)/\\d{6,}/"
-          url_regex_deny: "/tag/|/kategori/|#|\\?amp"
+          selector: "a.article-link"
+          url_regex_allow: "^https?://(?:[a-z]+\\.)?kompas\\.com/(?:[a-z-]+/)?read/\\d{4}/\\d{2}/\\d{2}/"
+          url_regex_deny: "/video/|/foto/|/infografis/|/galeri/|#|\\?amp"
 
     article:
       selectors:
         canonical: ['link[rel="canonical"]']
-        title: ['meta[property="og:title"]', "h1"]
+        title: ['meta[property="og:title"]', "h1.read__title", "h1"]
         published_at:
           [
-            'meta[name="content_PublishedDate"]',
             'meta[property="article:published_time"]',
+            'meta[name="content_PublishedDate"]',
             "time[datetime]",
           ]
         thumbnail: ['meta[property="og:image"]']
-        author: ['meta[name="content_Author"]']
+        author: ['meta[name="content_author"]']
         content:
-          ["article.read__content", "article", ".post-content", ".content"]
+          ["div.read__content", "article.read__content", ".read__content"]
 
     cleaning:
       remove_selectors:
@@ -55,11 +85,17 @@ sources:
           "noscript",
           "iframe",
           ".ads",
+          ".adsx",
           ".social",
-          ".tag__list",
-          ".recomend",
-          ".most",
-          ".disclaimer",
+          ".clearfix.mt2",
+          ".read__paging",
+          ".aTerkait",
+          ".tagsCloud-tag",
+          ".kompasidRec",
+          ".photo__caption",
+          ".inner-link-baca-juga",
+          ".wLink",
+          "div[id*='gpt-ad']",
         ]
       stop_phrases:
         [
@@ -67,29 +103,28 @@ sources:
           "Artikel Terkait",
           "Simak juga",
           "Ikuti kami",
-          "Follow kami",
-          "Subscribe",
+          "Gabung Kompas.com+",
+          "Lihat Foto",
           "Editor:",
-          "Reporter:",
           "Penulis:",
-          "Dilarang mengambil",
-          "Dilarang mengutip",
-          "BALIKPAPAN.PROKAL.co-",
+          "Dapatkan update berita",
+          "KOMPAS.com berkomitmen",
+          "Dukung keberlanjutan",
         ]
       normalize_whitespace: true
 
     validation:
-      min_words: 120
+      min_words: 100
 
     pagination:
       enabled: true
-      next_selector: 'a.next, a[rel="next"], -soup-contains("Next")'
+      next_selector: 'a.paging__link--next, a[rel="next"]'
       page_param: "page"
-      max_pages: 3
+      max_pages: 20
       stop_if_no_new_links: true
 
     limits:
-      max_articles_per_run: 50
+      max_articles_per_run: 200
 
   - id: antara_kaltim_balikpapan
     branch_id: balikpapan
@@ -98,7 +133,7 @@ sources:
     enabled: true
 
     entry_points:
-      - url: "https://kaltim.antaranews.com/rss/balikpapan.xml"
+      - url: "https://kaltim.antaranews.com/rss/terkini.xml"
         type: "rss"
       - url: "https://kaltim.antaranews.com/seputar-kaltim/balikpapan"
         type: "html"
@@ -124,7 +159,7 @@ sources:
         extract_links:
           selector: 'a[href*="/berita/"]'
           url_regex_allow: "/berita/\\d+/"
-          url_regex_deny: "/foto/|/video/"
+          url_regex_deny: "/video/|/foto/|/infografis/|/galeri/|#|\\?amp"
 
     article:
       selectors:
@@ -175,14 +210,380 @@ sources:
       normalize_whitespace: true
 
     validation:
-      min_words: 120
+      min_words: 100
 
     pagination:
       enabled: true
       next_selector: 'a.next, a[rel="next"], .pagination a:last-child'
       page_param: "page"
-      max_pages: 3
+      max_pages: 20
       stop_if_no_new_links: true
 
     limits:
-      max_articles_per_run: 50
+      max_articles_per_run: 200
+
+  - id: prokal_balikpapan
+    branch_id: balikpapan
+    name: Prokal - Balikpapan
+    base_url: "https://www.prokal.co"
+    enabled: true
+
+    entry_points:
+      - url: "https://www.prokal.co/balikpapan/"
+        type: "html"
+      - url: "https://www.prokal.co/prokal-balikpapan/"
+        type: "html"
+
+    fetch:
+      engine: "static" # static|js
+      fallback_to_js: true
+      timeout_sec: 15
+      retries: 2
+      rate_limit_ms: 1200
+      headers:
+        User-Agent: "Mozilla/5.0 ..."
+        Accept-Language: "id-ID,id;q=0.9,en;q=0.8"
+
+    list:
+      html:
+        extract_links:
+          selector: 'a.latest__link, a[href*="/balikpapan/"], a[href*="/prokal-balikpapan/"]'
+          url_regex_allow: "^https?://(?:www\\.)?prokal\\.co/(?:balikpapan|prokal-balikpapan)/\\d{6,}/"
+          url_regex_deny: "/video/|/foto/|/infografis/|/galeri/|/tag/|/kategori/|#|\\?amp"
+
+    article:
+      selectors:
+        canonical: ['link[rel="canonical"]']
+        title: ['meta[property="og:title"]', "h1"]
+        published_at:
+          [
+            'meta[name="content_PublishedDate"]',
+            'meta[property="article:published_time"]',
+            "time[datetime]",
+          ]
+        thumbnail: ['meta[property="og:image"]']
+        author: ['meta[name="content_Author"]']
+        content:
+          ["article.read__content", "article", ".post-content", ".content"]
+
+    cleaning:
+      remove_selectors:
+        [
+          "script",
+          "style",
+          "noscript",
+          "iframe",
+          ".ads",
+          ".social",
+          ".tag__list",
+          ".recomend",
+          ".most",
+          ".disclaimer",
+        ]
+      stop_phrases:
+        [
+          "Baca juga",
+          "Artikel Terkait",
+          "Simak juga",
+          "Ikuti kami",
+          "Follow kami",
+          "Subscribe",
+          "Editor:",
+          "Reporter:",
+          "Penulis:",
+          "Dilarang mengambil",
+          "Dilarang mengutip",
+          "BALIKPAPAN.PROKAL.co-",
+        ]
+      normalize_whitespace: true
+
+    validation:
+      min_words: 100
+
+    pagination:
+      enabled: true
+      next_selector: 'a.next, a[rel="next"], -soup-contains("Next")'
+      page_param: "page"
+      max_pages: 20
+      stop_if_no_new_links: true
+
+    limits:
+      max_articles_per_run: 200
+
+  # ==================== MAKASSAR SOURCES ====================
+
+  - id: kompas_makassar
+    branch_id: makassar
+    name: Kompas - Makassar
+    base_url: "https://kompas.com"
+    enabled: true
+
+    entry_points:
+      - url: "https://makassar.kompas.com/"
+        type: "html"
+
+    fetch:
+      engine: "static"
+      fallback_to_js: false
+      timeout_sec: 15
+      retries: 2
+      rate_limit_ms: 1000
+      headers:
+        User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+        Accept-Language: "id-ID,id;q=0.9,en;q=0.8"
+
+    list:
+      html:
+        extract_links:
+          selector: "a.article-link"
+          url_regex_allow: "^https?://(?:[a-z]+\\.)?kompas\\.com/(?:[a-z-]+/)?read/\\d{4}/\\d{2}/\\d{2}/"
+          url_regex_deny: "/video/|/foto/|/infografis/|/galeri/|#|\\?amp"
+
+    article:
+      selectors:
+        canonical: ['link[rel="canonical"]']
+        title: ['meta[property="og:title"]', "h1.read__title", "h1"]
+        published_at:
+          [
+            'meta[property="article:published_time"]',
+            'meta[name="content_PublishedDate"]',
+            "time[datetime]",
+          ]
+        thumbnail: ['meta[property="og:image"]']
+        author: ['meta[name="content_author"]']
+        content:
+          ["div.read__content", "article.read__content", ".read__content"]
+
+    cleaning:
+      remove_selectors:
+        [
+          "script",
+          "style",
+          "noscript",
+          "iframe",
+          ".ads",
+          ".adsx",
+          ".social",
+          ".clearfix.mt2",
+          ".read__paging",
+          ".aTerkait",
+          ".tagsCloud-tag",
+          ".kompasidRec",
+          ".photo__caption",
+          ".inner-link-baca-juga",
+          ".wLink",
+          "div[id*='gpt-ad']",
+        ]
+      stop_phrases:
+        [
+          "Baca juga",
+          "Artikel Terkait",
+          "Simak juga",
+          "Ikuti kami",
+          "Gabung Kompas.com+",
+          "Lihat Foto",
+        ]
+      normalize_whitespace: true
+
+    validation:
+      min_words: 100
+
+    pagination:
+      enabled: true
+      next_selector: 'a.next, a[rel="next"]'
+      page_param: "page"
+      max_pages: 20
+      stop_if_no_new_links: true
+
+    limits:
+      max_articles_per_run: 100
+
+  - id: antara_sulsel_makassar
+    branch_id: makassar
+    name: ANTARA - Makassar
+    base_url: "https://makassar.antaranews.com"
+    enabled: true
+
+    entry_points:
+      - url: "https://makassar.antaranews.com/rss/terkini.xml"
+        type: "rss"
+      - url: "https://makassar.antaranews.com/terkini"
+        type: "html"
+
+    fetch:
+      engine: "static"
+      fallback_to_js: false
+      timeout_sec: 15
+      retries: 2
+      rate_limit_ms: 1000
+      headers:
+        User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+        Accept-Language: "id-ID,id;q=0.9,en;q=0.8"
+
+    list:
+      rss:
+        fields:
+          url: "link"
+          title: "title"
+          published_at: "pubDate"
+      html:
+        extract_links:
+          selector: ".card__post__title a, h2.post_title a, h3.post_title a, h4.post_title a"
+          url_regex_allow: "^https?://makassar\\.antaranews\\.com/berita/\\d+"
+          url_regex_deny: "/video/|/foto/|/infografis/|/galeri/|#|\\?amp"
+
+    article:
+      selectors:
+        canonical: ['link[rel="canonical"]']
+        title: ['meta[property="og:title"]', "h1.post-title", "h1"]
+        published_at:
+          [
+            'meta[property="article:published_time"]',
+            "time[datetime]",
+            ".post-date",
+            ".text-secondary",
+          ]
+        thumbnail: ['meta[property="og:image"]']
+        author: ['meta[name="author"]', ".author", ".post-author"]
+        content:
+          [
+            "article.post-content",
+            ".post-content",
+            "article",
+            ".wrapper__detail",
+          ]
+
+    cleaning:
+      remove_selectors:
+        [
+          "script",
+          "style",
+          "noscript",
+          "iframe",
+          ".ads",
+          ".social",
+          ".related",
+          ".tag-list",
+          ".baca-juga",
+          ".wrapper__list__article",
+          ".card__post-carousel-height",
+          ".terpopuler",
+        ]
+      stop_phrases:
+        [
+          "Baca juga",
+          "Artikel Terkait",
+          "Simak juga",
+          "Ikuti kami",
+          "Pewarta:",
+          "Editor:",
+        ]
+      normalize_whitespace: true
+
+    validation:
+      min_words: 100
+
+    pagination:
+      enabled: true
+      next_selector: '.pagination a[aria-label="Next"], .pagination a:contains("Â»")'
+      page_param: null
+      max_pages: 20
+      stop_if_no_new_links: true
+
+    limits:
+      max_articles_per_run: 200
+
+  - id: cnn_indonesia_makassar
+    branch_id: makassar
+    name: CNN Indonesia - Makassar
+    base_url: "https://www.cnnindonesia.com"
+    enabled: true
+
+    entry_points:
+      - url: "https://www.cnnindonesia.com/tag/makassar"
+        type: "html"
+
+    fetch:
+      engine: "static"
+      fallback_to_js: true
+      timeout_sec: 15
+      retries: 2
+      rate_limit_ms: 1500
+      headers:
+        User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        Accept-Language: "id-ID,id;q=0.9,en;q=0.8"
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8"
+
+    list:
+      html:
+        extract_links:
+          selector: "article a[href*='cnnindonesia.com']"
+          url_regex_allow: "^https?://www\\.cnnindonesia\\.com/[a-z-]+/\\d{14}-\\d+-\\d+/"
+          url_regex_deny: "/video/|/foto/|/infografis/|/galeri/|#|\\?amp"
+
+    article:
+      selectors:
+        canonical: ['link[rel="canonical"]']
+        title: ['meta[property="og:title"]', "h1.text-cnn_black", "h1"]
+        published_at:
+          [
+            'meta[property="article:published_time"]',
+            'meta[name="dtk:publishdate"]',
+            "time[datetime]",
+          ]
+        thumbnail: ['meta[property="og:image"]']
+        author: ['meta[name="author"]', 'meta[name="dtk:author"]', ".author"]
+        content:
+          [
+            "div.detail-text",
+            "div.detail__body-text",
+            "article.detail",
+            ".detail_text",
+          ]
+
+    cleaning:
+      remove_selectors:
+        [
+          "script",
+          "style",
+          "noscript",
+          "iframe",
+          ".ads",
+          ".banner",
+          ".social-share",
+          ".related",
+          ".baca-juga",
+          ".inner-link-baca-juga",
+          ".tag-list",
+          ".detail__body-tag",
+          "div[id*='gpt-ad']",
+          "div[class*='ads']",
+          ".embed-video",
+          ".media-box",
+        ]
+      stop_phrases:
+        [
+          "Baca juga",
+          "BACA JUGA",
+          "Artikel Terkait",
+          "Simak juga",
+          "Ikuti kami",
+          "Lihat juga",
+          "\\(mik/dzu\\)",
+          "\\(fby/dzu\\)",
+          "\\[Gambas:Video CNN\\]",
+        ]
+      normalize_whitespace: true
+
+    validation:
+      min_words: 100
+
+    pagination:
+      enabled: true
+      next_selector: 'a:has(img[src*="chevron-forward"])'
+      page_param: "page"
+      max_pages: 30
+      stop_if_no_new_links: true
+
+    limits:
+      max_articles_per_run: 200
