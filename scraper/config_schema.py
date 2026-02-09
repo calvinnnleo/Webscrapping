@@ -122,6 +122,9 @@ class PaginationConfig(BaseModel):
     enabled: bool = False
     next_selector: Optional[str] = None  # CSS selector for "Next" link
     page_param: Optional[str] = None  # query param e.g. "page", "p"
+    url_pattern: Optional[str] = (
+        None  # URL pattern with {page} placeholder, e.g. "https://example.com/news/{page}"
+    )
     max_pages: int = Field(default=3, ge=1, le=50)
     stop_if_no_new_links: bool = True  # stop if page yields 0 new URLs
 

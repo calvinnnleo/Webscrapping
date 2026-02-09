@@ -64,6 +64,10 @@ sources_to_run = [
     "kompas_makassar",
     "antara_sulsel_makassar",
     "cnn_indonesia_makassar",
+    # Medan
+    "kompas_medan",
+    "antara_sumut_medan",
+    "cnn_indonesia_medan",
 ]
 
 for source_id in sources_to_run:
