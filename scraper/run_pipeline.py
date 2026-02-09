@@ -17,7 +17,7 @@ logging.basicConfig(
 from sqlalchemy import create_engine, text, inspect
 
 DB_URL = os.getenv(
-    "DATABASE_URL", "postgresql://postgres:cubecult@localhost:5432/webscrap"
+    "DATABASE_URL", "postgresql://postgres:12345@localhost:5432/webscrap"
 )
 
 # Step 1: Check existing tables
