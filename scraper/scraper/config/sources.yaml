@@ -214,8 +214,8 @@ sources:
 
     pagination:
       enabled: true
-      next_selector: 'a.next, a[rel="next"], .pagination a:last-child'
-      page_param: "page"
+      next_selector: '.pagination li:not(.disabled) a[href*="/balikpapan/"]'
+      page_param: null
       max_pages: 20
       stop_if_no_new_links: true
 
@@ -519,7 +519,7 @@ sources:
         extract_links:
           selector: "article a[href*='cnnindonesia.com']"
           url_regex_allow: "^https?://www\\.cnnindonesia\\.com/[a-z-]+/\\d{14}-\\d+-\\d+/"
-          url_regex_deny: "/video/|/foto/|/infografis/|/galeri/|#|\\?amp"
+          url_regex_deny: "/video/|/foto/|/infografis/|/galeri/|infografis-|video-|foto-|galeri-|#|\\?amp"
 
     article:
       selectors:
@@ -572,6 +572,8 @@ sources:
           "\\(mik/dzu\\)",
           "\\(fby/dzu\\)",
           "\\[Gambas:Video CNN\\]",
+          "ADVERTISEMENT",
+          "SCROLL TO CONTINUE WITH CONTENT",
         ]
       normalize_whitespace: true
 
