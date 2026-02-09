@@ -1,23 +1,143 @@
+"""
+FastAPI main application.
+"""
+
 from __future__ import annotations
 
+import os
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
 
-from scraper.config_loader import load_sources_config
-from scraper.resolver import ConfigResolver
+# Add scraper to path
+SCRAPER_PATH = Path(__file__).resolve().parents[2] / "scraper"
+if str(SCRAPER_PATH) not in sys.path:
+    sys.path.insert(0, str(SCRAPER_PATH))
+
+# Try to import scraper modules (may not be available in all environments)
+try:
+    from config_loader import load_sources_config
+    from resolver import ConfigResolver
+    SCRAPER_AVAILABLE = True
+except ImportError:
+    SCRAPER_AVAILABLE = False
 
 from .routers.config_admin import router as config_admin_router
+from .routers.articles import router as articles_router
+from .routers.branches import router as branches_router
+from .routers.logs import router as logs_router
+from .websocket.token_stream import get_token_stream_manager
 
-DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "scraper" / "scraper" / "config" / "sources.yaml"
+DEFAULT_CONFIG_PATH = SCRAPER_PATH / "scraper" / "config" / "sources.yaml"
+
+# Check if scheduler should be enabled
+ENABLE_SCHEDULER = os.getenv("ENABLE_SCHEDULER", "false").lower() == "true"
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    cfg = load_sources_config(DEFAULT_CONFIG_PATH)
-    app.state.config_path = str(DEFAULT_CONFIG_PATH)
-    app.state.config_resolver = ConfigResolver(cfg)
+    """Application lifespan handler."""
+    # Load config if scraper is available
+    if SCRAPER_AVAILABLE and DEFAULT_CONFIG_PATH.exists():
+        try:
+            cfg = load_sources_config(DEFAULT_CONFIG_PATH)
+            app.state.config_path = str(DEFAULT_CONFIG_PATH)
+            app.state.config_resolver = ConfigResolver(cfg)
+        except Exception as e:
+            print(f"Warning: Could not load config: {e}")
+    
+    # Start scheduler if enabled
+    if ENABLE_SCHEDULER:
+        try:
+            from scheduler.cron_jobs import get_scheduler
+            scheduler = get_scheduler()
+            scheduler.start()
+            app.state.scheduler = scheduler
+        except Exception as e:
+            print(f"Warning: Could not start scheduler: {e}")
+    
     yield
+    
+    # Shutdown scheduler
+    if ENABLE_SCHEDULER and hasattr(app.state, "scheduler"):
+        app.state.scheduler.shutdown()
 
-app = FastAPI(lifespan=lifespan)
 
+app = FastAPI(
+    title="Web Scraping Dashboard API",
+    description="Backend API for news scraping and aggregation",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+# CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include routers
+app.include_router(articles_router)
+app.include_router(branches_router)
+app.include_router(logs_router)
 app.include_router(config_admin_router, prefix="/admin", tags=["admin"])
+
+
+@app.get("/", tags=["health"])
+async def root():
+    """Root endpoint."""
+    return {"message": "Web Scraping Dashboard API", "status": "running"}
+
+
+@app.get("/health", tags=["health"])
+async def health_check():
+    """Health check endpoint."""
+    return {"status": "healthy"}
+
+
+# ==================== WebSocket Endpoints ====================
+
+token_stream_manager = get_token_stream_manager()
+
+
+@app.websocket("/ws/tokens")
+async def websocket_tokens(websocket: WebSocket):
+    """
+    WebSocket endpoint for real-time token usage streaming.
+    
+    Connect to receive:
+    - Token usage updates when LLM is called
+    - Scraping progress updates
+    - Summarization progress updates
+    """
+    await token_stream_manager.connect(websocket)
+    try:
+        # Send welcome message
+        await token_stream_manager.send_personal(websocket, {
+            "type": "connected",
+            "message": "Connected to token stream",
+            "connections": token_stream_manager.get_connection_count(),
+        })
+        
+        # Keep connection alive
+        while True:
+            data = await websocket.receive_text()
+            # Handle incoming messages (ping/pong, etc.)
+            if data == "ping":
+                await token_stream_manager.send_personal(websocket, {"type": "pong"})
+    except WebSocketDisconnect:
+        token_stream_manager.disconnect(websocket)
+
+
+@app.get("/ws/stats", tags=["websocket"])
+async def websocket_stats():
+    """Get WebSocket connection statistics."""
+    return {
+        "active_connections": token_stream_manager.get_connection_count(),
+    }
+
