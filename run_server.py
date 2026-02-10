@@ -17,8 +17,9 @@ sys.path.insert(0, str(BACKEND_DIR))
 
 # Set default env vars
 if not os.getenv("DATABASE_URL"):
-    print("Warning: DATABASE_URL not set, using default")
-    os.environ["DATABASE_URL"] = "postgresql://postgres:password@localhost:5432/scraping_db"
+    print("ERROR: DATABASE_URL not set!")
+    print("Copy backend/.env.example to backend/.env and fill in values.")
+    sys.exit(1)
 
 # Run server
 if __name__ == "__main__":

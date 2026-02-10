@@ -16,9 +16,9 @@ logging.basicConfig(
 
 from sqlalchemy import create_engine, text, inspect
 
-DB_URL = os.getenv(
-    "DATABASE_URL", "postgresql://postgres:cubecult@localhost:5432/webscrap"
-)
+DB_URL = os.getenv("DATABASE_URL")
+if not DB_URL:
+    raise ValueError("DATABASE_URL not set. Copy backend/.env.example to backend/.env and fill in values.")
 
 # Step 1: Check existing tables
 engine = create_engine(DB_URL)
