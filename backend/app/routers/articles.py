@@ -29,6 +29,7 @@ async def list_articles(
     source_id: Optional[str] = None,
     tag: Optional[str] = None,
     status: Optional[str] = None,
+    local_first: bool = Query(True, description="If true and branch_id is set, prioritize local branch articles"),
     db: Session = Depends(get_db),
 ):
     """
@@ -36,7 +37,8 @@ async def list_articles(
     
     - **page**: Page number (default: 1)
     - **page_size**: Items per page (default: 20, max: 100)
-    - **branch_id**: Filter by branch
+    - **branch_id**: Filter by branch OR prioritize branch (see local_first)
+    - **local_first**: If true (default), shows ALL articles but with branch_id articles first
     - **source_id**: Filter by source
     - **tag**: Filter by tag (Weather, Industry, Policy, Economy)
     - **status**: Filter by scrape status (pending, done, failed)
@@ -47,7 +49,8 @@ async def list_articles(
     )
 
     # Apply filters
-    if branch_id:
+    if branch_id and not local_first:
+        # Strict filter: only show articles from this branch
         query = query.where(Article.branch_id == branch_id)
         count_query = count_query.where(Article.branch_id == branch_id)
     
@@ -67,9 +70,21 @@ async def list_articles(
     # Get total count
     total = db.execute(count_query).scalar() or 0
 
-    # Apply pagination
+    # Apply pagination with priority sorting
     offset = (page - 1) * page_size
-    query = query.order_by(Article.published_at.desc().nullslast())
+    
+    if branch_id and local_first:
+        # Priority sorting: local branch first, then published_at desc
+        # Use case expression to sort: 0 for matching branch (first), 1 for others
+        from sqlalchemy import case
+        priority = case(
+            (Article.branch_id == branch_id, 0),
+            else_=1
+        )
+        query = query.order_by(priority, Article.published_at.desc().nullslast())
+    else:
+        query = query.order_by(Article.published_at.desc().nullslast())
+    
     query = query.offset(offset).limit(page_size)
 
     articles = db.execute(query).scalars().all()

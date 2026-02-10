@@ -1,5 +1,12 @@
 """
-BMKG Weather Scraper - Fetch weather data for branch cities.
+BMKG Weather Scraper - Fetch weather data from official BMKG API.
+
+BMKG API Documentation:
+  Prakiraan Cuaca : https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4={kode_wilayah}
+  Peringatan Dini : https://www.bmkg.go.id/alerts/nowcast/id
+
+Kode wilayah mengacu pada Keputusan Menteri Dalam Negeri No. 100.1.1-6117 Tahun 2022.
+Batas akses: 60 permintaan per menit per IP.
 """
 
 from __future__ import annotations
@@ -7,221 +14,274 @@ from __future__ import annotations
 import os
 import logging
 from datetime import datetime, date
-from dataclasses import dataclass
-from typing import Optional, Dict, List
+from dataclasses import dataclass, field
+from typing import Optional, Dict, List, Any
 
 import httpx
-from bs4 import BeautifulSoup
 
 logger = logging.getLogger(__name__)
 
 
 @dataclass
 class WeatherData:
-    """Weather data for a city."""
+    """Weather forecast data for a city."""
     branch_id: str
     city: str
     temperature: Optional[float] = None
     humidity: Optional[float] = None
     weather_desc: Optional[str] = None
+    weather_desc_en: Optional[str] = None
     wind_speed: Optional[float] = None
+    wind_direction: Optional[str] = None
+    cloud_cover: Optional[float] = None
+    visibility: Optional[str] = None
+    local_datetime: Optional[str] = None
     forecast_date: Optional[date] = None
-    scraped_at: datetime = None
-    
-    def __post_init__(self):
-        if self.scraped_at is None:
-            self.scraped_at = datetime.utcnow()
+    scraped_at: datetime = field(default_factory=datetime.utcnow)
+
+
+@dataclass
+class WeatherAlert:
+    """Weather warning/alert from BMKG Nowcast."""
+    event: Optional[str] = None
+    headline: Optional[str] = None
+    description: Optional[str] = None
+    effective: Optional[str] = None
+    expires: Optional[str] = None
+    sender_name: Optional[str] = None
+    web_url: Optional[str] = None
 
 
 class BMKGScraper:
     """
-    Scrape weather data from BMKG (Badan Meteorologi, Klimatologi, dan Geofisika).
-    
+    Scrape weather data from BMKG official API.
+
+    Official endpoints:
+      - Prakiraan cuaca: https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4={kode_wilayah}
+      - Peringatan dini: https://www.bmkg.go.id/alerts/nowcast/id
+
     Usage:
         scraper = BMKGScraper()
-        weather = await scraper.get_weather("Balikpapan")
+        weather = await scraper.get_weather("balikpapan")
         all_weather = await scraper.scrape_all_branches()
+        alerts = await scraper.get_weather_alerts()
+        await scraper.close()
     """
-    
-    # BMKG city codes for each branch
-    # These are approximate codes - BMKG uses different identifiers
+
+    # BMKG official API endpoint
+    PRAKIRAAN_API = "https://api.bmkg.go.id/publik/prakiraan-cuaca"
+    NOWCAST_API = "https://www.bmkg.go.id/alerts/nowcast/id"
+
+    # Kode wilayah administrasi tingkat IV (kelurahan)
+    # Format: {provinsi}.{kota/kab}.{kecamatan}.{kelurahan}
     CITY_CONFIG = {
         "balikpapan": {
             "branch_id": "balikpapan",
             "city_name": "Balikpapan",
-            "bmkg_code": "501496",
-            "province": "KalimantanTimur",
+            "adm4": "64.71.04.1001",       # Kel. Balikpapan Kota, Kec. Balikpapan Kota
+            "province": "Kalimantan Timur",
         },
         "makassar": {
             "branch_id": "makassar",
             "city_name": "Makassar",
-            "bmkg_code": "501266",
-            "province": "SulawesiSelatan",
+            "adm4": "73.71.04.1001",       # Kel. Ujung Pandang, Kec. Ujung Pandang
+            "province": "Sulawesi Selatan",
         },
         "medan": {
             "branch_id": "medan",
             "city_name": "Medan",
-            "bmkg_code": "501001",
-            "province": "SumateraUtara",
+            "adm4": "12.71.01.1001",       # Kel. Medan Kota, Kec. Medan Kota
+            "province": "Sumatera Utara",
         },
     }
-    
-    # BMKG API endpoints
-    BMKG_FORECAST_URL = "https://api.bmkg.go.id/publik/prakiraan-cuaca"
-    BMKG_WEB_URL = "https://www.bmkg.go.id/cuaca/prakiraan-cuaca.bmkg"
-    
+
     def __init__(self, timeout: float = 30.0):
-        self.client = httpx.AsyncClient(timeout=timeout)
-    
+        self.client = httpx.AsyncClient(
+            timeout=timeout,
+            headers={
+                "User-Agent": "SPIL-WebScraper/1.0",
+                "Accept": "application/json",
+            },
+        )
+
     async def close(self):
         """Close the HTTP client."""
         await self.client.aclose()
-    
+
     async def get_weather(self, city: str) -> Optional[WeatherData]:
         """
-        Get weather data for a city.
-        
+        Get weather forecast for a city from BMKG API.
+
         Args:
-            city: City name (balikpapan, makassar, medan)
-        
+            city: City key (balikpapan, makassar, medan)
+
         Returns:
-            WeatherData or None if failed
+            WeatherData with current forecast, or None if failed
         """
         city_lower = city.lower()
         if city_lower not in self.CITY_CONFIG:
-            logger.warning(f"Unknown city: {city}")
+            logger.warning(f"Unknown city: {city}. Available: {list(self.CITY_CONFIG.keys())}")
             return None
-        
+
         config = self.CITY_CONFIG[city_lower]
-        
+        adm4_code = config["adm4"]
+
         try:
-            # Try BMKG API first
-            weather = await self._fetch_from_api(config)
-            if weather:
-                return weather
-            
-            # Fallback to web scraping
-            weather = await self._scrape_from_web(config)
-            return weather
-            
+            url = f"{self.PRAKIRAAN_API}?adm4={adm4_code}"
+            logger.info(f"Fetching weather from BMKG API: {url}")
+
+            response = await self.client.get(url)
+            response.raise_for_status()
+            data = response.json()
+
+            return self._parse_prakiraan(data, config)
+
+        except httpx.HTTPStatusError as e:
+            logger.error(f"BMKG API HTTP error for {city}: {e.response.status_code}")
+            return None
+        except httpx.TimeoutException:
+            logger.error(f"BMKG API timeout for {city}")
+            return None
         except Exception as e:
             logger.error(f"Error fetching weather for {city}: {e}")
             return None
-    
-    async def _fetch_from_api(self, config: Dict) -> Optional[WeatherData]:
-        """Fetch weather from BMKG API."""
+
+    def _parse_prakiraan(self, data: Dict[str, Any], config: Dict) -> Optional[WeatherData]:
+        """
+        Parse BMKG prakiraan cuaca API response.
+
+        API response structure:
+        {
+            "lokasi": {...},
+            "data": [
+                {
+                    "lokasi": {...},
+                    "cuaca": [
+                        [   // day 1
+                            {"utc_datetime": "...", "t": 28, "hu": 80, "weather_desc": "Berawan", ...},
+                            ...  // 8 entries per day (per 3 hours)
+                        ],
+                        [   // day 2
+                            ...
+                        ]
+                    ]
+                }
+            ]
+        }
+        """
         try:
-            # BMKG public API endpoint
-            url = f"{self.BMKG_FORECAST_URL}?adm4={config['bmkg_code']}"
-            
-            response = await self.client.get(url)
-            
-            if response.status_code != 200:
-                logger.debug(f"BMKG API returned {response.status_code}")
+            if not data.get("data"):
+                logger.warning("BMKG response has no data")
                 return None
-            
-            data = response.json()
-            
-            # Parse API response
-            if "data" in data and data["data"]:
-                forecast = data["data"][0]
-                cuaca = forecast.get("cuaca", [[]])[0]
-                
-                if cuaca:
-                    current = cuaca[0]
-                    return WeatherData(
-                        branch_id=config["branch_id"],
-                        city=config["city_name"],
-                        temperature=current.get("t"),
-                        humidity=current.get("hu"),
-                        weather_desc=current.get("weather_desc"),
-                        wind_speed=current.get("ws"),
-                        forecast_date=date.today(),
-                    )
-            
-            return None
-            
-        except Exception as e:
-            logger.debug(f"BMKG API error: {e}")
-            return None
-    
-    async def _scrape_from_web(self, config: Dict) -> Optional[WeatherData]:
-        """Fallback: scrape weather from BMKG website."""
-        try:
-            # BMKG prakiraan cuaca page
-            url = f"{self.BMKG_WEB_URL}?Provinsi={config['province']}&Kota={config['city_name']}"
-            
-            headers = {
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-            }
-            
-            response = await self.client.get(url, headers=headers)
-            
-            if response.status_code != 200:
+
+            first_location = data["data"][0]
+            cuaca_days = first_location.get("cuaca", [])
+
+            if not cuaca_days or not cuaca_days[0]:
+                logger.warning("No forecast data in BMKG response")
                 return None
-            
-            soup = BeautifulSoup(response.text, "lxml")
-            
-            # Try to find weather data in the page
-            # This is a fallback and may need adjustment based on actual page structure
-            
-            # Look for temperature
-            temp_elem = soup.find("span", class_="temp") or soup.find("div", class_="suhu")
-            temperature = None
-            if temp_elem:
-                temp_text = temp_elem.get_text(strip=True)
-                # Extract number from text like "28°C"
-                import re
-                temp_match = re.search(r"(\d+)", temp_text)
-                if temp_match:
-                    temperature = float(temp_match.group(1))
-            
-            # Look for weather description
-            desc_elem = soup.find("span", class_="weather-desc") or soup.find("div", class_="cuaca")
-            weather_desc = desc_elem.get_text(strip=True) if desc_elem else None
-            
-            # Look for humidity
-            humidity_elem = soup.find("span", class_="humidity")
-            humidity = None
-            if humidity_elem:
-                hum_text = humidity_elem.get_text(strip=True)
-                import re
-                hum_match = re.search(r"(\d+)", hum_text)
-                if hum_match:
-                    humidity = float(hum_match.group(1))
-            
+
+            # Get the most current forecast (first entry of first day)
+            # Find the closest forecast to current time
+            now = datetime.utcnow()
+            closest_forecast = None
+            min_diff = float("inf")
+
+            for day_forecasts in cuaca_days:
+                for forecast in day_forecasts:
+                    try:
+                        utc_str = forecast.get("utc_datetime", "")
+                        forecast_time = datetime.strptime(utc_str, "%Y-%m-%d %H:%M:%S")
+                        diff = abs((forecast_time - now).total_seconds())
+                        if diff < min_diff:
+                            min_diff = diff
+                            closest_forecast = forecast
+                    except (ValueError, TypeError):
+                        continue
+
+            if not closest_forecast:
+                # Fallback: use first forecast
+                closest_forecast = cuaca_days[0][0]
+
             return WeatherData(
                 branch_id=config["branch_id"],
                 city=config["city_name"],
-                temperature=temperature,
-                humidity=humidity,
-                weather_desc=weather_desc,
+                temperature=closest_forecast.get("t"),
+                humidity=closest_forecast.get("hu"),
+                weather_desc=closest_forecast.get("weather_desc"),
+                weather_desc_en=closest_forecast.get("weather_desc_en"),
+                wind_speed=closest_forecast.get("ws"),
+                wind_direction=closest_forecast.get("wd"),
+                cloud_cover=closest_forecast.get("tcc"),
+                visibility=closest_forecast.get("vs_text"),
+                local_datetime=closest_forecast.get("local_datetime"),
                 forecast_date=date.today(),
             )
-            
-        except Exception as e:
-            logger.error(f"Web scraping error: {e}")
+
+        except (KeyError, IndexError, TypeError) as e:
+            logger.error(f"Error parsing BMKG response: {e}")
             return None
-    
+
+    async def get_weather_alerts(self) -> List[WeatherAlert]:
+        """
+        Get weather alerts/warnings from BMKG Nowcast API.
+
+        Endpoint: https://www.bmkg.go.id/alerts/nowcast/id
+        Returns RSS/XML feed with CAP (Common Alerting Protocol) data.
+        """
+        try:
+            response = await self.client.get(self.NOWCAST_API)
+            response.raise_for_status()
+
+            # Parse RSS XML
+            from xml.etree import ElementTree as ET
+            root = ET.fromstring(response.text)
+
+            alerts = []
+            channel = root.find("channel")
+            if channel is None:
+                return alerts
+
+            for item in channel.findall("item"):
+                alert = WeatherAlert(
+                    event=item.findtext("title"),
+                    headline=item.findtext("title"),
+                    description=item.findtext("description"),
+                    effective=item.findtext("pubDate"),
+                    sender_name=item.findtext("author"),
+                    web_url=item.findtext("link"),
+                )
+                alerts.append(alert)
+
+            logger.info(f"Fetched {len(alerts)} weather alerts from BMKG")
+            return alerts
+
+        except Exception as e:
+            logger.error(f"Error fetching weather alerts: {e}")
+            return []
+
     async def scrape_all_branches(self) -> List[WeatherData]:
         """
         Scrape weather for all configured branches.
-        
+
         Returns:
             List of WeatherData for all branches
         """
         results = []
-        
+
         for city in self.CITY_CONFIG.keys():
             weather = await self.get_weather(city)
             if weather:
                 results.append(weather)
-                logger.info(f"Weather fetched for {city}: {weather.temperature}°C")
+                logger.info(
+                    f"Weather for {city}: {weather.temperature}°C, "
+                    f"{weather.humidity}% humidity, {weather.weather_desc}"
+                )
             else:
                 logger.warning(f"Failed to fetch weather for {city}")
-        
+
         return results
-    
+
     async def save_to_database(
         self,
         weather_data: List[WeatherData],
@@ -229,48 +289,55 @@ class BMKGScraper:
     ) -> int:
         """
         Save weather data to database.
-        
+
         Returns:
             Number of records saved
         """
         from sqlalchemy import create_engine, text
         from sqlalchemy.orm import sessionmaker
-        
+
         db_url = database_url or os.getenv("DATABASE_URL")
-        
+        if not db_url:
+            logger.error("DATABASE_URL not set, cannot save weather data")
+            return 0
+
         engine = create_engine(db_url)
         Session = sessionmaker(bind=engine)
         session = Session()
-        
+
         saved = 0
         try:
             for weather in weather_data:
                 session.execute(
                     text("""
-                        INSERT INTO weather_data 
-                        (branch_id, temperature, humidity, weather_desc, forecast_date, scraped_at)
-                        VALUES (:branch_id, :temp, :humidity, :desc, :forecast_date, :scraped_at)
+                        INSERT INTO weather_data
+                        (branch_id, temperature, humidity, weather_desc,
+                         wind_speed, wind_direction, forecast_date, scraped_at)
+                        VALUES (:branch_id, :temp, :humidity, :desc,
+                                :wind_speed, :wind_dir, :forecast_date, :scraped_at)
                     """),
                     {
                         "branch_id": weather.branch_id,
                         "temp": weather.temperature,
                         "humidity": weather.humidity,
                         "desc": weather.weather_desc,
+                        "wind_speed": weather.wind_speed,
+                        "wind_dir": weather.wind_direction,
                         "forecast_date": weather.forecast_date,
                         "scraped_at": weather.scraped_at,
-                    }
+                    },
                 )
                 saved += 1
-            
+
             session.commit()
             logger.info(f"Saved {saved} weather records to database")
-            
+
         except Exception as e:
             logger.error(f"Failed to save weather data: {e}")
             session.rollback()
         finally:
             session.close()
-        
+
         return saved
 
 
