@@ -292,6 +292,90 @@ class ScrapeRunStats(Base):
         return f"<ScrapeRunStats(run_id={self.run_id}, source_id={self.source_id})>"
 
 
+class BranchSummary(Base):
+    """Summary for a branch/region (weekly)."""
+
+    __tablename__ = "branch_summaries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    branch_id: Mapped[str] = mapped_column(
+        String(50), ForeignKey("branches.id"), nullable=False
+    )
+
+    # Time period (weekly)
+    period_start: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    period_end: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+    # Summary content
+    summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    summary_model: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+
+    # Metadata
+    article_count: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[SummaryStatus] = mapped_column(
+        Enum(SummaryStatus, values_callable=_enum_values), default=SummaryStatus.PENDING
+    )
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    # Timestamps
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    summarized_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
+    # Relationship
+    branch: Mapped["Branch"] = relationship("Branch")
+
+    # Indexes
+    __table_args__ = (
+        Index(
+            "ix_branch_summaries_branch_period",
+            "branch_id",
+            "period_start",
+            "period_end",
+        ),
+        Index("ix_branch_summaries_status", "status"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<BranchSummary(id={self.id}, branch_id={self.branch_id}, period={self.period_start}-{self.period_end})>"
+
+
+class GlobalSummary(Base):
+    """Summary for all branches combined (weekly)."""
+
+    __tablename__ = "global_summaries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+
+    # Time period (weekly)
+    period_start: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    period_end: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+    # Summary content
+    summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    summary_model: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+
+    # Metadata
+    article_count: Mapped[int] = mapped_column(Integer, default=0)
+    branch_count: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[SummaryStatus] = mapped_column(
+        Enum(SummaryStatus, values_callable=_enum_values), default=SummaryStatus.PENDING
+    )
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    # Timestamps
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    summarized_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
+    # Indexes
+    __table_args__ = (
+        Index("ix_global_summaries_period", "period_start", "period_end"),
+        Index("ix_global_summaries_status", "status"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<GlobalSummary(id={self.id}, period={self.period_start}-{self.period_end})>"
+
+
 def get_engine(database_url: str):
     """Create database engine."""
     return create_engine(database_url, echo=False, pool_pre_ping=True)
