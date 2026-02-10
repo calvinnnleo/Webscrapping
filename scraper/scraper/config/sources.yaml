@@ -214,8 +214,8 @@ sources:
 
     pagination:
       enabled: true
-      next_selector: 'a.next, a[rel="next"], .pagination a:last-child'
-      page_param: "page"
+      next_selector: '.pagination li:not(.disabled) a[href*="/balikpapan/"]'
+      page_param: null
       max_pages: 20
       stop_if_no_new_links: true
 
@@ -485,7 +485,7 @@ sources:
 
     pagination:
       enabled: true
-      next_selector: '.pagination a[aria-label="Next"], .pagination a:contains("Â»")'
+      next_selector: 'ul.pagination li a[aria-label="Next"]'
       page_param: null
       max_pages: 20
       stop_if_no_new_links: true
@@ -519,7 +519,7 @@ sources:
         extract_links:
           selector: "article a[href*='cnnindonesia.com']"
           url_regex_allow: "^https?://www\\.cnnindonesia\\.com/[a-z-]+/\\d{14}-\\d+-\\d+/"
-          url_regex_deny: "/video/|/foto/|/infografis/|/galeri/|#|\\?amp"
+          url_regex_deny: "/video/|/foto/|/infografis/|/galeri/|infografis-|video-|foto-|galeri-|#|\\?amp"
 
     article:
       selectors:
@@ -572,6 +572,8 @@ sources:
           "\\(mik/dzu\\)",
           "\\(fby/dzu\\)",
           "\\[Gambas:Video CNN\\]",
+          "ADVERTISEMENT",
+          "SCROLL TO CONTINUE WITH CONTENT",
         ]
       normalize_whitespace: true
 
@@ -583,6 +585,286 @@ sources:
       next_selector: 'a:has(img[src*="chevron-forward"])'
       page_param: "page"
       max_pages: 30
+      stop_if_no_new_links: true
+
+    limits:
+      max_articles_per_run: 200
+
+  # ==================== MEDAN SOURCES ====================
+
+  - id: kompas_medan
+    branch_id: medan
+    name: Kompas - Medan
+    base_url: "https://kompas.com"
+    enabled: true
+
+    entry_points:
+      - url: "https://medan.kompas.com/"
+        type: "html"
+
+    fetch:
+      engine: "static"
+      fallback_to_js: false
+      timeout_sec: 15
+      retries: 2
+      rate_limit_ms: 1000
+      headers:
+        User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+        Accept-Language: "id-ID,id;q=0.9,en;q=0.8"
+
+    list:
+      html:
+        extract_links:
+          selector: "a.article-link"
+          url_regex_allow: "^https?://(?:[a-z]+\\.)?kompas\\.com/(?:[a-z-]+/)?read/\\d{4}/\\d{2}/\\d{2}/"
+          url_regex_deny: "/video/|/foto/|/infografis/|/galeri/|#|\\?amp"
+
+    article:
+      selectors:
+        canonical: ['link[rel="canonical"]']
+        title: ['meta[property="og:title"]', "h1.read__title", "h1"]
+        published_at:
+          [
+            'meta[property="article:published_time"]',
+            'meta[name="content_PublishedDate"]',
+            "time[datetime]",
+          ]
+        thumbnail: ['meta[property="og:image"]']
+        author: ['meta[name="content_author"]']
+        content:
+          ["div.read__content", "article.read__content", ".read__content"]
+
+    cleaning:
+      remove_selectors:
+        [
+          "script",
+          "style",
+          "noscript",
+          "iframe",
+          ".ads",
+          ".adsx",
+          ".social",
+          ".clearfix.mt2",
+          ".read__paging",
+          ".aTerkait",
+          ".tagsCloud-tag",
+          ".kompasidRec",
+          ".photo__caption",
+          ".inner-link-baca-juga",
+          ".wLink",
+          "div[id*='gpt-ad']",
+        ]
+      stop_phrases:
+        [
+          "Baca juga",
+          "Artikel Terkait",
+          "Simak juga",
+          "Ikuti kami",
+          "Gabung Kompas.com+",
+          "Lihat Foto",
+        ]
+      normalize_whitespace: true
+
+    validation:
+      min_words: 100
+
+    pagination:
+      enabled: true
+      next_selector: 'a.next, a[rel="next"]'
+      page_param: "page"
+      max_pages: 20
+      stop_if_no_new_links: true
+
+    limits:
+      max_articles_per_run: 200
+
+  - id: antara_sumut_medan
+    branch_id: medan
+    name: ANTARA Sumut - Medan
+    base_url: "https://sumut.antaranews.com"
+    enabled: true
+
+    entry_points:
+      - url: "https://sumut.antaranews.com/rss/terkini.xml"
+        type: "rss"
+      - url: "https://sumut.antaranews.com/berita-sumut/medan"
+        type: "html"
+
+    fetch:
+      engine: "static"
+      fallback_to_js: false
+      timeout_sec: 15
+      retries: 2
+      rate_limit_ms: 1000
+      headers:
+        User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+        Accept-Language: "id-ID,id;q=0.9,en;q=0.8"
+
+    list:
+      rss:
+        fields:
+          url: "link"
+          title: "title"
+          published_at: "pubDate"
+      html:
+        extract_links:
+          selector: "article.news-block a[href*='/berita/'], article.simple-post a[href*='/berita/'], .widget-post a[href*='/berita/']"
+          url_regex_allow: "^https?://sumut\\.antaranews\\.com/berita/\\d+"
+          url_regex_deny: "/video/|/foto/|/infografis/|/galeri/|#|\\?amp"
+
+    article:
+      selectors:
+        canonical: ['link[rel="canonical"]']
+        title: ['meta[property="og:title"]', "h1.post-title", "h1"]
+        published_at:
+          [
+            'meta[itemprop="datePublished"]',
+            'meta[property="article:published_time"]',
+            "time[datetime]",
+            ".post-date",
+            ".simple-share",
+          ]
+        thumbnail: ['meta[property="og:image"]']
+        author: ['meta[name="author"]', ".author", ".post-author"]
+        content:
+          ["article.post-content", ".post-content", "article", ".content"]
+
+    cleaning:
+      remove_selectors:
+        [
+          "script",
+          "style",
+          "noscript",
+          "iframe",
+          ".ads",
+          ".adsbygoogle",
+          ".social-share",
+          ".related",
+          ".rrssb-buttons",
+          ".quote_old",
+          ".simple-share",
+          ".tags-wrapper",
+        ]
+      stop_phrases:
+        [
+          "Baca juga",
+          "Berita Terkait",
+          "Artikel Terkait",
+          "Simak juga",
+          "Ikuti kami",
+          "Follow kami",
+          "Subscribe",
+          "Editor :",
+          "Reporter:",
+          "Pewarta:",
+          "Penulis:",
+          "COPYRIGHT",
+          "Dilarang keras",
+          "Medan (ANTARA) -",
+        ]
+      normalize_whitespace: true
+
+    validation:
+      min_words: 100
+
+    pagination:
+      enabled: true
+      next_selector: null
+      page_param: null
+      url_pattern: "https://sumut.antaranews.com/berita-sumut/medan/{page}"
+      max_pages: 20
+      stop_if_no_new_links: true
+
+    limits:
+      max_articles_per_run: 200
+
+  - id: cnn_indonesia_medan
+    branch_id: medan
+    name: CNN Indonesia - Medan
+    base_url: "https://www.cnnindonesia.com"
+    enabled: true
+
+    entry_points:
+      - url: "https://www.cnnindonesia.com/tag/medan"
+        type: "html"
+
+    fetch:
+      engine: "static"
+      fallback_to_js: true
+      timeout_sec: 15
+      retries: 2
+      rate_limit_ms: 1500
+      headers:
+        User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+        Accept-Language: "id-ID,id;q=0.9,en;q=0.8"
+
+    list:
+      html:
+        extract_links:
+          selector: "article.flex-grow > a[href*='cnnindonesia.com']"
+          url_regex_allow: "cnnindonesia\\.com/.+/\\d{8}\\d+-\\d+-\\d+/.+"
+          url_regex_deny: "/video/|/foto/|/infografis/|/galeri/|#|\\?amp"
+
+    article:
+      selectors:
+        canonical: ['link[rel="canonical"]']
+        title: ['meta[property="og:title"]', "h1.text-cnn_black", "h1"]
+        published_at:
+          [
+            'meta[property="article:published_time"]',
+            'meta[name="publishdate"]',
+            "div.text-cnn_grey.text-sm.mb-4",
+          ]
+        thumbnail:
+          ['meta[property="og:image"]', 'meta[name="dtk:thumbnailUrl"]']
+        author:
+          ['meta[name="author"]', "div.text-cnn_black_light3 span.text-cnn_red"]
+        content:
+          ["div.detail-text", "div.detail_text", "div.para_img", ".detail-wrap"]
+
+    cleaning:
+      remove_selectors:
+        [
+          "script",
+          "style",
+          "noscript",
+          "iframe",
+          ".ads",
+          ".adsx",
+          ".social",
+          ".share",
+          ".lihatjg",
+          ".embed",
+          ".related",
+          ".rekomendasi",
+          "div[id*='gpt-ad']",
+          "div[class*='parallax']",
+          "div[class*='newsfeed']",
+        ]
+      stop_phrases:
+        [
+          "Baca juga",
+          "Lihat juga",
+          "Berita Terkait",
+          "Artikel Terkait",
+          "Simak juga",
+          "Ikuti kami",
+          "Follow kami",
+          "Subscribe",
+          "Download",
+          "Unduh",
+          "(CNN Indonesia)",
+        ]
+      normalize_whitespace: true
+
+    validation:
+      min_words: 100
+
+    pagination:
+      enabled: true
+      next_selector: null
+      page_param: "page"
+      max_pages: 20
       stop_if_no_new_links: true
 
     limits:

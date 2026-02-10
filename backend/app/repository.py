@@ -16,6 +16,8 @@ from sqlalchemy.dialects.postgresql import insert
 from .models import (
     Article,
     Branch,
+    BranchSummary,
+    GlobalSummary,
     Source,
     ScrapeLog,
     ScrapeRunStats,
@@ -590,5 +592,254 @@ class StatsRepository:
                 select(ScrapeRunStats)
                 .order_by(ScrapeRunStats.started_at.desc())
                 .limit(limit)
+            )
+            return list(result.scalars().all())
+
+
+# ==================== Summary Repository ====================
+
+
+class SummaryRepository:
+    """Repository for branch and global summary operations."""
+
+    def __init__(self, database_url: str):
+        self.engine = get_engine(database_url)
+        self.SessionFactory = get_session_factory(self.engine)
+
+    @contextmanager
+    def session_scope(self):
+        """Provide a transactional scope."""
+        session = self.SessionFactory()
+        try:
+            yield session
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
+        finally:
+            session.close()
+
+    # ==================== Branch Summary Operations ====================
+
+    def create_branch_summary(
+        self,
+        branch_id: str,
+        period_start: datetime,
+        period_end: datetime,
+    ) -> BranchSummary:
+        """Create a new branch summary record."""
+        with self.session_scope() as session:
+            # Count articles in this period
+            article_count = (
+                session.execute(
+                    select(func.count(Article.id))
+                    .where(Article.branch_id == branch_id)
+                    .where(Article.scrape_status == ScrapeStatus.DONE)
+                    .where(Article.published_at >= period_start)
+                    .where(Article.published_at < period_end)
+                ).scalar()
+                or 0
+            )
+
+            summary = BranchSummary(
+                branch_id=branch_id,
+                period_start=period_start,
+                period_end=period_end,
+                article_count=article_count,
+                status=SummaryStatus.PENDING,
+            )
+            session.add(summary)
+            session.flush()
+            logger.info(
+                f"Created branch summary: {branch_id} for {period_start} - {period_end}"
+            )
+            return summary
+
+    def get_pending_branch_summaries(self, limit: int = 10) -> List[BranchSummary]:
+        """Get branch summaries pending processing."""
+        with self.session_scope() as session:
+            result = session.execute(
+                select(BranchSummary)
+                .where(BranchSummary.status == SummaryStatus.PENDING)
+                .order_by(BranchSummary.created_at)
+                .limit(limit)
+            )
+            return list(result.scalars().all())
+
+    def update_branch_summary(
+        self,
+        summary_id: int,
+        summary: str,
+        summary_model: str,
+        status: SummaryStatus = SummaryStatus.DONE,
+        error_message: Optional[str] = None,
+    ) -> None:
+        """Update a branch summary with results."""
+        with self.session_scope() as session:
+            branch_summary = session.get(BranchSummary, summary_id)
+            if branch_summary:
+                branch_summary.summary = summary
+                branch_summary.summary_model = summary_model
+                branch_summary.status = status
+                branch_summary.error_message = error_message
+                branch_summary.summarized_at = datetime.utcnow()
+
+    def get_branch_summaries(
+        self,
+        branch_id: str,
+        limit: int = 10,
+    ) -> List[BranchSummary]:
+        """Get summaries for a branch."""
+        with self.session_scope() as session:
+            result = session.execute(
+                select(BranchSummary)
+                .where(BranchSummary.branch_id == branch_id)
+                .where(BranchSummary.status == SummaryStatus.DONE)
+                .order_by(BranchSummary.period_end.desc())
+                .limit(limit)
+            )
+            return list(result.scalars().all())
+
+    def get_latest_branch_summary(self, branch_id: str) -> Optional[BranchSummary]:
+        """Get the latest summary for a branch."""
+        with self.session_scope() as session:
+            result = session.execute(
+                select(BranchSummary)
+                .where(BranchSummary.branch_id == branch_id)
+                .where(BranchSummary.status == SummaryStatus.DONE)
+                .order_by(BranchSummary.period_end.desc())
+                .limit(1)
+            )
+            return result.scalar_one_or_none()
+
+    # ==================== Global Summary Operations ====================
+
+    def create_global_summary(
+        self,
+        period_start: datetime,
+        period_end: datetime,
+    ) -> GlobalSummary:
+        """Create a new global summary record."""
+        with self.session_scope() as session:
+            # Count articles in this period
+            article_count = (
+                session.execute(
+                    select(func.count(Article.id))
+                    .where(Article.scrape_status == ScrapeStatus.DONE)
+                    .where(Article.published_at >= period_start)
+                    .where(Article.published_at < period_end)
+                ).scalar()
+                or 0
+            )
+
+            # Count branches with articles
+            branch_count = (
+                session.execute(
+                    select(func.count(func.distinct(Article.branch_id)))
+                    .where(Article.scrape_status == ScrapeStatus.DONE)
+                    .where(Article.published_at >= period_start)
+                    .where(Article.published_at < period_end)
+                ).scalar()
+                or 0
+            )
+
+            summary = GlobalSummary(
+                period_start=period_start,
+                period_end=period_end,
+                article_count=article_count,
+                branch_count=branch_count,
+                status=SummaryStatus.PENDING,
+            )
+            session.add(summary)
+            session.flush()
+            logger.info(f"Created global summary for {period_start} - {period_end}")
+            return summary
+
+    def get_pending_global_summaries(self, limit: int = 10) -> List[GlobalSummary]:
+        """Get global summaries pending processing."""
+        with self.session_scope() as session:
+            result = session.execute(
+                select(GlobalSummary)
+                .where(GlobalSummary.status == SummaryStatus.PENDING)
+                .order_by(GlobalSummary.created_at)
+                .limit(limit)
+            )
+            return list(result.scalars().all())
+
+    def update_global_summary(
+        self,
+        summary_id: int,
+        summary: str,
+        summary_model: str,
+        status: SummaryStatus = SummaryStatus.DONE,
+        error_message: Optional[str] = None,
+    ) -> None:
+        """Update a global summary with results."""
+        with self.session_scope() as session:
+            global_summary = session.get(GlobalSummary, summary_id)
+            if global_summary:
+                global_summary.summary = summary
+                global_summary.summary_model = summary_model
+                global_summary.status = status
+                global_summary.error_message = error_message
+                global_summary.summarized_at = datetime.utcnow()
+
+    def get_global_summaries(self, limit: int = 10) -> List[GlobalSummary]:
+        """Get recent global summaries."""
+        with self.session_scope() as session:
+            result = session.execute(
+                select(GlobalSummary)
+                .where(GlobalSummary.status == SummaryStatus.DONE)
+                .order_by(GlobalSummary.period_end.desc())
+                .limit(limit)
+            )
+            return list(result.scalars().all())
+
+    def get_latest_global_summary(self) -> Optional[GlobalSummary]:
+        """Get the latest global summary."""
+        with self.session_scope() as session:
+            result = session.execute(
+                select(GlobalSummary)
+                .where(GlobalSummary.status == SummaryStatus.DONE)
+                .order_by(GlobalSummary.period_end.desc())
+                .limit(1)
+            )
+            return result.scalar_one_or_none()
+
+    # ==================== Helper Methods ====================
+
+    def get_articles_for_branch_summary(
+        self,
+        branch_id: str,
+        period_start: datetime,
+        period_end: datetime,
+    ) -> List[Article]:
+        """Get articles for branch summary generation."""
+        with self.session_scope() as session:
+            result = session.execute(
+                select(Article)
+                .where(Article.branch_id == branch_id)
+                .where(Article.scrape_status == ScrapeStatus.DONE)
+                .where(Article.summary_status == SummaryStatus.DONE)
+                .where(Article.published_at >= period_start)
+                .where(Article.published_at < period_end)
+                .order_by(Article.published_at.desc())
+            )
+            return list(result.scalars().all())
+
+    def get_articles_for_global_summary(
+        self,
+        period_start: datetime,
+        period_end: datetime,
+    ) -> List[Article]:
+        """Get articles for global summary generation."""
+        with self.session_scope() as session:
+            result = session.execute(
+                select(Article)
+                .where(Article.scrape_status == ScrapeStatus.DONE)
+                .where(Article.summary_status == SummaryStatus.DONE)
+                .where(Article.published_at >= period_start)
+                .where(Article.published_at < period_end)
+                .order_by(Article.published_at.desc())
             )
             return list(result.scalars().all())
