@@ -1,5 +1,5 @@
 """
-HTTP fetcher module with session management and retry logic.
+HTTP fetcher module with session management, retry logic, and robots.txt compliance.
 """
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ from urllib.parse import urlparse
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+
+from .robots_checker import RobotsChecker
 
 logger = logging.getLogger(__name__)
 
@@ -45,12 +47,16 @@ class FetcherConfig:
     retries: int = 2
     rate_limit_ms: int = 1000
     headers: Dict[str, str] = field(default_factory=dict)
+    respect_robots_txt: bool = True
     
     # Default headers if not provided
+    # Use browser-like UA for compatibility, but robots.txt is checked separately
+    # with the bot identifier (SPIL-Scraper/1.0)
     default_user_agent: str = (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
         "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     )
+    bot_user_agent: str = "SPIL-Scraper/1.0 (+https://github.com/kruzzzzz/scraper_spil)"
     default_accept: str = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
     default_accept_language: str = "id-ID,id;q=0.9,en;q=0.8"
 
@@ -73,6 +79,13 @@ class HTTPFetcher:
         self._session: Optional[requests.Session] = None
         self._last_request_time: float = 0.0
         self._domain_last_request: Dict[str, float] = {}
+        
+        # Robots.txt compliance
+        self._robots_checker: Optional[RobotsChecker] = None
+        if self.config.respect_robots_txt:
+            self._robots_checker = RobotsChecker(
+                user_agent=self.config.bot_user_agent
+            )
     
     @property
     def session(self) -> requests.Session:
@@ -161,7 +174,7 @@ class HTTPFetcher:
         allow_redirects: bool = True,
     ) -> FetchResult:
         """
-        Fetch a URL with rate limiting and error handling.
+        Fetch a URL with robots.txt check, rate limiting, and error handling.
         
         Args:
             url: URL to fetch
@@ -174,6 +187,28 @@ class HTTPFetcher:
         start_time = time.time()
         
         try:
+            # Robots.txt compliance check
+            if self._robots_checker and not self._robots_checker.can_fetch(url):
+                logger.info(f"Blocked by robots.txt: {url}")
+                return FetchResult(
+                    url=url,
+                    success=False,
+                    error="Blocked by robots.txt",
+                    elapsed_ms=(time.time() - start_time) * 1000,
+                )
+            
+            # Apply crawl-delay from robots.txt if higher than configured rate limit
+            if self._robots_checker:
+                crawl_delay = self._robots_checker.get_crawl_delay(url)
+                if crawl_delay and (crawl_delay * 1000) > self.config.rate_limit_ms:
+                    domain = self._get_domain(url)
+                    last_req = self._domain_last_request.get(domain, 0.0)
+                    elapsed = time.time() - last_req
+                    if elapsed < crawl_delay:
+                        wait = crawl_delay - elapsed
+                        logger.debug(f"Respecting Crawl-delay: waiting {wait:.1f}s for {domain}")
+                        time.sleep(wait)
+            
             # Rate limit
             self._wait_rate_limit(url)
             
