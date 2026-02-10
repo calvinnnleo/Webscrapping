@@ -1,6 +1,7 @@
 -- ============================================================
 -- Database: webscrap
--- Jalankan query ini di DBeaver pada database "webscrap"
+-- Full schema for fresh installation
+-- Jalankan query ini di DBeaver pada database baru "webscrap"
 -- ============================================================
 -- 1. Buat ENUM types
 CREATE TYPE scrapestatus AS ENUM ('pending', 'done', 'failed');
@@ -72,8 +73,19 @@ CREATE TABLE articles (
     detected_location VARCHAR(100),
     -- contoh: Balikpapan
     classification_version VARCHAR(20) NOT NULL DEFAULT '1.0',
-    -- LLM Summary (diisi nanti)
-    summary TEXT,
+    -- LLM Summary (JSONB structured)
+    -- Format: {
+    --   "one_liner": "...",
+    --   "key_points": ["...", "..."],
+    --   "spil_relevance": { "score": 0.0, "reasons": ["..."] },
+    --   "opportunity_signals": [
+    --     { "type": "...", "desc": "...", "who": "...", "where": "...",
+    --       "when": "...", "confidence": 0.0 }
+    --   ],
+    --   "entities": { "companies": ["..."], "locations": ["..."] },
+    --   "tags": ["logistik", "pelabuhan", ...]
+    -- }
+    summary_json JSONB,
     summary_model VARCHAR(50),
     summarized_at TIMESTAMP,
     -- Timestamp
@@ -88,6 +100,8 @@ CREATE INDEX ix_articles_summary_status ON articles (summary_status);
 CREATE INDEX ix_articles_published_at ON articles (published_at);
 CREATE INDEX ix_articles_scraped_at ON articles (scraped_at);
 CREATE INDEX ix_articles_detected_location ON articles (detected_location);
+CREATE INDEX ix_articles_summary_json ON articles USING GIN (summary_json);
+CREATE INDEX ix_articles_spil_score ON articles ((summary_json->'spil_relevance'->>'score'));
 -- 5. Tabel scrape_logs (log setiap run)
 CREATE TABLE scrape_logs (
     id SERIAL PRIMARY KEY,
@@ -145,8 +159,8 @@ CREATE TABLE branch_summaries (
     -- Time period (weekly)
     period_start TIMESTAMP NOT NULL,
     period_end TIMESTAMP NOT NULL,
-    -- Summary content
-    summary TEXT,
+    -- Summary content (JSONB structured)
+    summary_json JSONB,
     summary_model VARCHAR(50),
     -- Metadata
     article_count INTEGER NOT NULL DEFAULT 0,
@@ -159,14 +173,15 @@ CREATE TABLE branch_summaries (
 -- Index branch_summaries
 CREATE INDEX ix_branch_summaries_branch_period ON branch_summaries (branch_id, period_start, period_end);
 CREATE INDEX ix_branch_summaries_status ON branch_summaries (status);
+CREATE INDEX ix_branch_summaries_json ON branch_summaries USING GIN (summary_json);
 -- 8. Tabel global_summaries (summary semua cabang per minggu)
 CREATE TABLE global_summaries (
     id SERIAL PRIMARY KEY,
     -- Time period (weekly)
     period_start TIMESTAMP NOT NULL,
     period_end TIMESTAMP NOT NULL,
-    -- Summary content
-    summary TEXT,
+    -- Summary content (JSONB structured)
+    summary_json JSONB,
     summary_model VARCHAR(50),
     -- Metadata
     article_count INTEGER NOT NULL DEFAULT 0,
@@ -180,6 +195,7 @@ CREATE TABLE global_summaries (
 -- Index global_summaries
 CREATE INDEX ix_global_summaries_period ON global_summaries (period_start, period_end);
 CREATE INDEX ix_global_summaries_status ON global_summaries (status);
+CREATE INDEX ix_global_summaries_json ON global_summaries USING GIN (summary_json);
 -- ============================================================
 -- Verifikasi: lihat semua tabel yang terbuat
 -- ============================================================
