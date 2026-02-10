@@ -1,0 +1,468 @@
+"""
+Summary Pipeline - orchestrates the 3-tier summarization workflow.
+
+Integrates:
+- ArticleRepository (fetch pending articles, save summaries)
+- SummaryRepository (branch & global summaries)
+- LLM providers (Gemini / Grok)
+- Three-tier summarizer classes
+
+Schedule:
+- Article summaries: every 3 days (with scraping)
+- Branch summaries: weekly
+- Global summaries: weekly (after branch summaries)
+"""
+
+from __future__ import annotations
+
+import logging
+import sys
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import List, Optional
+
+# Add parent paths for imports
+sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+
+from .llm_providers import get_provider
+from .summarizer import ArticleSummarizer, BranchSummarizer, GlobalSummarizer, SummaryStats
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class SummaryPipelineConfig:
+    """Configuration for the summary pipeline."""
+
+    # Database
+    database_url: str
+
+    # LLM Settings
+    llm_provider: str = "gemini"  # "gemini" or "grok"
+    llm_api_key: Optional[str] = None  # reads from env if not set
+    llm_model: Optional[str] = None  # uses provider default if not set
+
+    # Batching
+    article_batch_size: int = 5  # articles per LLM call
+    article_fetch_limit: int = 200  # max articles per run
+
+    # Periods
+    article_period_days: int = 3  # summarize articles every N days
+    branch_period_days: int = 7  # branch summary period (weekly)
+    global_period_days: int = 7  # global summary period (weekly)
+
+    # Temperature
+    temperature: float = 0.3  # low for factual summarization
+
+    # Limits
+    max_retries_per_article: int = 2
+    requests_per_minute: int = 15  # rate limit
+
+    # Feature flags
+    run_article_summaries: bool = True
+    run_branch_summaries: bool = True
+    run_global_summaries: bool = True
+
+
+@dataclass
+class PipelineResult:
+    """Results of a summary pipeline run."""
+    run_id: str = ""
+    started_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
+
+    # Article-level stats
+    article_stats: Optional[SummaryStats] = None
+
+    # Branch-level stats
+    branches_processed: int = 0
+    branches_succeeded: int = 0
+    branches_failed: int = 0
+
+    # Global-level stats
+    global_summary_done: bool = False
+
+    errors: List[str] = field(default_factory=list)
+
+    @property
+    def duration_seconds(self) -> float:
+        if self.started_at and self.finished_at:
+            return (self.finished_at - self.started_at).total_seconds()
+        return 0
+
+    def log_summary(self):
+        logger.info("=" * 60)
+        logger.info(f"Summary Pipeline Results (run_id={self.run_id})")
+        logger.info(f"Duration: {self.duration_seconds:.1f}s")
+        if self.article_stats:
+            logger.info(
+                f"Articles: {self.article_stats.succeeded}/{self.article_stats.total} success, "
+                f"{self.article_stats.failed} failed"
+            )
+        logger.info(
+            f"Branches: {self.branches_succeeded}/{self.branches_processed} success"
+        )
+        logger.info(f"Global: {'Done' if self.global_summary_done else 'Not done'}")
+        if self.errors:
+            logger.warning(f"Errors ({len(self.errors)}):")
+            for err in self.errors[:10]:
+                logger.warning(f"  - {err}")
+        logger.info("=" * 60)
+
+
+class SummaryPipeline:
+    """
+    Main orchestrator for the 3-tier summarization workflow.
+
+    Usage:
+        config = SummaryPipelineConfig(
+            database_url="postgresql://...",
+            llm_provider="gemini",
+        )
+        pipeline = SummaryPipeline(config)
+
+        # Run all tiers
+        result = pipeline.run_all()
+
+        # Or run individual tiers
+        pipeline.run_article_summaries()
+        pipeline.run_branch_summaries()
+        pipeline.run_global_summary()
+    """
+
+    def __init__(self, config: SummaryPipelineConfig):
+        self.config = config
+
+        # Initialize LLM provider
+        self.llm = get_provider(
+            provider_name=config.llm_provider,
+            api_key=config.llm_api_key,
+            model=config.llm_model,
+            temperature=config.temperature,
+            requests_per_minute=config.requests_per_minute,
+        )
+
+        # Initialize summarizers
+        self.article_summarizer = ArticleSummarizer(
+            llm=self.llm,
+            batch_size=config.article_batch_size,
+        )
+        self.branch_summarizer = BranchSummarizer(llm=self.llm)
+        self.global_summarizer = GlobalSummarizer(llm=self.llm)
+
+        # Lazy-load repositories
+        self._article_repo = None
+        self._summary_repo = None
+
+    @property
+    def article_repo(self):
+        if self._article_repo is None:
+            from backend.app.repository import ArticleRepository
+            self._article_repo = ArticleRepository(self.config.database_url)
+        return self._article_repo
+
+    @property
+    def summary_repo(self):
+        if self._summary_repo is None:
+            from backend.app.repository import SummaryRepository
+            self._summary_repo = SummaryRepository(self.config.database_url)
+        return self._summary_repo
+
+    def run_all(self) -> PipelineResult:
+        """
+        Run the complete 3-tier summarization pipeline.
+
+        Order:
+        1. Article summaries (processes pending articles)
+        2. Branch summaries (aggregates article summaries)
+        3. Global summary (aggregates branch summaries)
+        """
+        result = PipelineResult(
+            run_id=f"sum_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}",
+            started_at=datetime.utcnow(),
+        )
+
+        logger.info(f"Starting summary pipeline run: {result.run_id}")
+        logger.info(f"LLM Provider: {self.llm.model_name}")
+
+        # Tier 1: Article summaries
+        if self.config.run_article_summaries:
+            try:
+                result.article_stats = self.run_article_summaries()
+            except Exception as e:
+                error_msg = f"Article summaries failed: {str(e)}"
+                logger.error(error_msg)
+                result.errors.append(error_msg)
+
+        # Tier 2: Branch summaries
+        if self.config.run_branch_summaries:
+            try:
+                b_success, b_fail = self.run_branch_summaries()
+                result.branches_processed = b_success + b_fail
+                result.branches_succeeded = b_success
+                result.branches_failed = b_fail
+            except Exception as e:
+                error_msg = f"Branch summaries failed: {str(e)}"
+                logger.error(error_msg)
+                result.errors.append(error_msg)
+
+        # Tier 3: Global summary
+        if self.config.run_global_summaries:
+            try:
+                result.global_summary_done = self.run_global_summary()
+            except Exception as e:
+                error_msg = f"Global summary failed: {str(e)}"
+                logger.error(error_msg)
+                result.errors.append(error_msg)
+
+        result.finished_at = datetime.utcnow()
+        result.log_summary()
+        return result
+
+    # ==================== Tier 1: Article Summaries ====================
+
+    def run_article_summaries(self) -> SummaryStats:
+        """
+        Summarize all pending articles.
+
+        Fetches articles with summary_status='pending' and scrape_status='done',
+        processes them in batches, and saves results back to DB.
+        """
+        from backend.app.models import SummaryStatus
+
+        logger.info("=" * 40)
+        logger.info("Tier 1: Article Summaries")
+        logger.info("=" * 40)
+
+        # Fetch pending articles
+        articles = self.article_repo.get_pending_summary_articles(
+            limit=self.config.article_fetch_limit,
+        )
+
+        if not articles:
+            logger.info("No pending articles to summarize")
+            return SummaryStats()
+
+        logger.info(f"Found {len(articles)} pending articles")
+
+        # Mark all as 'processing'
+        for article in articles:
+            self.article_repo.mark_article_summary_status(
+                article.id, SummaryStatus.PROCESSING
+            )
+
+        # Define callbacks
+        def on_success(article_id: int, summary_json: dict):
+            self.article_repo.update_article_summary(
+                article_id=article_id,
+                summary_json=summary_json,
+                summary_model=self.llm.model_name,
+                status=SummaryStatus.DONE,
+            )
+
+        def on_failure(article_id: int, error_message: str):
+            self.article_repo.mark_article_summary_status(
+                article_id=article_id,
+                status=SummaryStatus.FAILED,
+                error_message=error_message,
+            )
+
+        # Process with batching
+        stats = self.article_summarizer.process_articles(
+            articles=articles,
+            on_success=on_success,
+            on_failure=on_failure,
+        )
+
+        return stats
+
+    # ==================== Tier 2: Branch Summaries ====================
+
+    def run_branch_summaries(
+        self,
+        period_start: Optional[datetime] = None,
+        period_end: Optional[datetime] = None,
+    ) -> tuple:
+        """
+        Generate weekly summaries for each branch.
+
+        Uses article-level summary_json (not raw text) as input.
+        Returns (success_count, fail_count).
+        """
+        from backend.app.models import SummaryStatus
+
+        logger.info("=" * 40)
+        logger.info("Tier 2: Branch Summaries")
+        logger.info("=" * 40)
+
+        # Default period: last 7 days
+        if period_end is None:
+            period_end = datetime.utcnow()
+        if period_start is None:
+            period_start = period_end - timedelta(days=self.config.branch_period_days)
+
+        # Get all branches
+        from backend.app.models import Branch
+        from sqlalchemy import select
+
+        branches = []
+        with self.article_repo.session_scope() as session:
+            result = session.execute(select(Branch))
+            branches = [(b.id, b.name) for b in result.scalars().all()]
+
+        if not branches:
+            logger.warning("No branches found in database")
+            return (0, 0)
+
+        success_count = 0
+        fail_count = 0
+
+        for branch_id, branch_name in branches:
+            try:
+                logger.info(f"Processing branch: {branch_name} ({branch_id})")
+
+                # Get articles with completed summaries for this branch & period
+                articles = self.article_repo.get_articles_for_period(
+                    branch_id=branch_id,
+                    period_start=period_start,
+                    period_end=period_end,
+                    summary_done_only=True,
+                )
+
+                # Extract article summary JSONs
+                article_summaries = [
+                    a.summary_json for a in articles
+                    if a.summary_json is not None
+                ]
+
+                logger.info(f"  Found {len(article_summaries)} summarized articles")
+
+                # Create branch summary record in DB
+                branch_summary = self.summary_repo.create_branch_summary(
+                    branch_id=branch_id,
+                    period_start=period_start,
+                    period_end=period_end,
+                )
+
+                # Generate summary via LLM
+                summary_json = self.branch_summarizer.summarize(
+                    branch_name=branch_name,
+                    period_start=period_start,
+                    period_end=period_end,
+                    article_summaries=article_summaries,
+                )
+
+                # Save to DB
+                self.summary_repo.update_branch_summary(
+                    summary_id=branch_summary.id,
+                    summary_json=summary_json,
+                    summary_model=self.llm.model_name,
+                    status=SummaryStatus.DONE,
+                )
+
+                logger.info(f"  Branch {branch_name} summary saved")
+                success_count += 1
+
+            except Exception as e:
+                logger.error(f"  Branch {branch_name} failed: {e}")
+                fail_count += 1
+                # Try to update status to failed
+                try:
+                    if 'branch_summary' in locals():
+                        self.summary_repo.update_branch_summary(
+                            summary_id=branch_summary.id,
+                            summary_json={},
+                            summary_model=self.llm.model_name,
+                            status=SummaryStatus.FAILED,
+                            error_message=str(e),
+                        )
+                except Exception:
+                    pass
+
+        logger.info(f"Branch summaries: {success_count} success, {fail_count} failed")
+        return (success_count, fail_count)
+
+    # ==================== Tier 3: Global Summary ====================
+
+    def run_global_summary(
+        self,
+        period_start: Optional[datetime] = None,
+        period_end: Optional[datetime] = None,
+    ) -> bool:
+        """
+        Generate global weekly summary from branch summaries.
+
+        Returns True if successful.
+        """
+        from backend.app.models import SummaryStatus, BranchSummary
+        from sqlalchemy import select
+
+        logger.info("=" * 40)
+        logger.info("Tier 3: Global Summary")
+        logger.info("=" * 40)
+
+        # Default period
+        if period_end is None:
+            period_end = datetime.utcnow()
+        if period_start is None:
+            period_start = period_end - timedelta(days=self.config.global_period_days)
+
+        # Get completed branch summaries for this period
+        with self.summary_repo.session_scope() as session:
+            result = session.execute(
+                select(BranchSummary)
+                .where(BranchSummary.status == SummaryStatus.DONE)
+                .where(BranchSummary.period_start >= period_start)
+                .where(BranchSummary.period_end <= period_end)
+            )
+            branch_summary_records = list(result.scalars().all())
+
+        if not branch_summary_records:
+            logger.warning("No completed branch summaries found for global summary")
+            return False
+
+        # Extract branch summary JSONs
+        branch_summaries = [
+            bs.summary_json for bs in branch_summary_records
+            if bs.summary_json is not None
+        ]
+
+        logger.info(f"Found {len(branch_summaries)} branch summaries")
+
+        # Create global summary record
+        global_summary = self.summary_repo.create_global_summary(
+            period_start=period_start,
+            period_end=period_end,
+        )
+
+        try:
+            # Generate summary via LLM
+            summary_json = self.global_summarizer.summarize(
+                period_start=period_start,
+                period_end=period_end,
+                branch_summaries=branch_summaries,
+            )
+
+            # Save to DB
+            self.summary_repo.update_global_summary(
+                summary_id=global_summary.id,
+                summary_json=summary_json,
+                summary_model=self.llm.model_name,
+                status=SummaryStatus.DONE,
+            )
+
+            logger.info("Global summary saved successfully")
+            return True
+
+        except Exception as e:
+            logger.error(f"Global summary failed: {e}")
+            self.summary_repo.update_global_summary(
+                summary_id=global_summary.id,
+                summary_json={},
+                summary_model=self.llm.model_name,
+                status=SummaryStatus.FAILED,
+                error_message=str(e),
+            )
+            return False

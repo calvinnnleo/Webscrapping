@@ -50,6 +50,7 @@ CREATE TABLE articles (
     -- Konten
     title VARCHAR(500),
     content_text TEXT,
+    clean_text TEXT,
     author VARCHAR(200),
     thumbnail_url VARCHAR(2000),
     -- Tanggal

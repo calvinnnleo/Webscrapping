@@ -55,13 +55,17 @@ tenacity>=8.2.3
 
 # =========================
 # LLM API client helpers
-# (Optional: depends how you call Gemini/Grok)
-# Keep only what you need.
 # =========================
 httpx>=0.26.0
 
 # Gemini (Google)
 google-generativeai>=0.4.1
+
+# Retry logic for LLM calls
+tenacity>=8.2.3
+
+# Env file loading
+python-dotenv>=1.0.1
 
 # If using Grok via OpenAI-compatible endpoint, you may use the OpenAI SDK.
 # Uncomment only if needed:

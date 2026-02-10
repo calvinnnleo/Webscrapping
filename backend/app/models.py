@@ -21,7 +21,7 @@ from sqlalchemy import (
     UniqueConstraint,
     create_engine,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
@@ -143,6 +143,7 @@ class Article(Base):
     # Content
     title: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     content_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    clean_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     author: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
     thumbnail_url: Mapped[Optional[str]] = mapped_column(String(2000), nullable=True)
 
@@ -182,8 +183,16 @@ class Article(Base):
     )  # Balikpapan, Makassar, Medan
     classification_version: Mapped[str] = mapped_column(String(20), default="1.0")
 
-    # LLM Summary (to be filled later)
-    summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # LLM Summary (JSONB structured)
+    # Format: {
+    #   "one_liner": "...",
+    #   "key_points": ["..."],
+    #   "spil_relevance": { "score": 0.0, "reasons": ["..."] },
+    #   "opportunity_signals": [{ "type": "...", "desc": "...", ... }],
+    #   "entities": { "companies": ["..."], "locations": ["..."] },
+    #   "tags": ["logistik", "pelabuhan", ...]
+    # }
+    summary_json: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     summary_model: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     summarized_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
@@ -306,8 +315,8 @@ class BranchSummary(Base):
     period_start: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     period_end: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
-    # Summary content
-    summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Summary content (JSONB structured)
+    summary_json: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     summary_model: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
 
     # Metadata
@@ -350,8 +359,8 @@ class GlobalSummary(Base):
     period_start: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     period_end: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
-    # Summary content
-    summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Summary content (JSONB structured)
+    summary_json: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     summary_model: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
 
     # Metadata
