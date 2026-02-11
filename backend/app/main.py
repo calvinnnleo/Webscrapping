@@ -29,6 +29,7 @@ from .routers.articles import router as articles_router
 from .routers.branches import router as branches_router
 from .routers.logs import router as logs_router
 from .routers.weather import router as weather_router
+from .routers.summary import router as summary_router
 from .websocket.token_stream import get_token_stream_manager
 
 DEFAULT_CONFIG_PATH = SCRAPER_PATH / "scraper" / "config" / "sources.yaml"
@@ -88,6 +89,7 @@ app.include_router(branches_router)
 app.include_router(logs_router)
 app.include_router(weather_router)
 app.include_router(config_admin_router, prefix="/admin", tags=["admin"])
+app.include_router(summary_router, prefix="/api", tags=["summaries"])
 
 
 @app.get("/", tags=["health"])

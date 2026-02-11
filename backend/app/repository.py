@@ -77,6 +77,59 @@ class ArticleRepository:
 
     # ==================== Branch Operations ====================
 
+    def get_articles_needing_clean(self, limit: int = 500) -> List[Article]:
+        """Get articles with content_text but no clean_text."""
+        with self.session_scope() as session:
+            query = (
+                select(Article)
+                .where(Article.scrape_status == ScrapeStatus.DONE)
+                .where(Article.content_text.isnot(None))
+                .where(
+                    (Article.clean_text.is_(None)) | (Article.clean_text == "")
+                )
+                .order_by(Article.scraped_at.desc())
+                .limit(limit)
+            )
+            result = session.execute(query)
+            return list(result.scalars().all())
+
+    def update_clean_text(self, article_id: int, clean_text: str) -> None:
+        """Save cleaned text for an article."""
+        with self.session_scope() as session:
+            article = session.get(Article, article_id)
+            if article:
+                article.clean_text = clean_text
+                article.updated_at = datetime.utcnow()
+
+    def update_clean_text_bulk(self, updates: List[dict]) -> dict:
+        """
+        Bulk update clean_text for multiple articles.
+
+        Args:
+            updates: List of {"id": int, "clean_text": str}
+
+        Returns:
+            {"updated": int, "failed": int}
+        """
+        updated = 0
+        failed = 0
+        with self.session_scope() as session:
+            for item in updates:
+                try:
+                    article = session.get(Article, item["id"])
+                    if article:
+                        article.clean_text = item["clean_text"]
+                        article.updated_at = datetime.utcnow()
+                        updated += 1
+                    else:
+                        failed += 1
+                except Exception as e:
+                    logger.error(f"Failed to update article {item.get('id')}: {e}")
+                    failed += 1
+        return {"updated": updated, "failed": failed}
+
+    # ==================== Branch Operations (original) ====================
+
     def ensure_branch(self, branch_id: str, branch_name: str) -> Branch:
         """Ensure branch exists, create if not."""
         with self.session_scope() as session:
@@ -323,6 +376,7 @@ class ArticleRepository:
     def get_pending_summary_articles(
         self,
         source_id: Optional[str] = None,
+        branch_id: Optional[str] = None,
         limit: int = 100,
     ) -> List[Article]:
         """Get articles pending LLM summarization."""
@@ -335,9 +389,67 @@ class ArticleRepository:
 
             if source_id:
                 query = query.where(Article.source_id == source_id)
+            if branch_id:
+                query = query.where(Article.branch_id == branch_id)
 
             query = query.order_by(Article.scraped_at.desc()).limit(limit)
 
+            result = session.execute(query)
+            return list(result.scalars().all())
+
+    def update_article_summary(
+        self,
+        article_id: int,
+        summary_json: dict,
+        summary_model: str,
+        status: SummaryStatus = SummaryStatus.DONE,
+        error_message: Optional[str] = None,
+    ) -> None:
+        """Update an article with LLM summary results."""
+        with self.session_scope() as session:
+            article = session.get(Article, article_id)
+            if article:
+                article.summary_json = summary_json
+                article.summary_model = summary_model
+                article.summary_status = status
+                article.error_message = error_message
+                article.summarized_at = datetime.utcnow()
+
+    def mark_article_summary_status(
+        self,
+        article_id: int,
+        status: SummaryStatus,
+        error_message: Optional[str] = None,
+    ) -> None:
+        """Update summary status of an article (e.g., processing, failed)."""
+        with self.session_scope() as session:
+            article = session.get(Article, article_id)
+            if article:
+                article.summary_status = status
+                if error_message:
+                    article.error_message = error_message
+
+    def get_articles_for_period(
+        self,
+        branch_id: Optional[str] = None,
+        period_start: Optional[datetime] = None,
+        period_end: Optional[datetime] = None,
+        summary_done_only: bool = True,
+    ) -> List[Article]:
+        """Get articles for a specific period, optionally filtered by branch."""
+        with self.session_scope() as session:
+            query = select(Article).where(Article.scrape_status == ScrapeStatus.DONE)
+
+            if summary_done_only:
+                query = query.where(Article.summary_status == SummaryStatus.DONE)
+            if branch_id:
+                query = query.where(Article.branch_id == branch_id)
+            if period_start:
+                query = query.where(Article.scraped_at >= period_start)
+            if period_end:
+                query = query.where(Article.scraped_at < period_end)
+
+            query = query.order_by(Article.scraped_at.desc())
             result = session.execute(query)
             return list(result.scalars().all())
 
@@ -669,7 +781,7 @@ class SummaryRepository:
     def update_branch_summary(
         self,
         summary_id: int,
-        summary: str,
+        summary_json: dict,
         summary_model: str,
         status: SummaryStatus = SummaryStatus.DONE,
         error_message: Optional[str] = None,
@@ -678,7 +790,7 @@ class SummaryRepository:
         with self.session_scope() as session:
             branch_summary = session.get(BranchSummary, summary_id)
             if branch_summary:
-                branch_summary.summary = summary
+                branch_summary.summary_json = summary_json
                 branch_summary.summary_model = summary_model
                 branch_summary.status = status
                 branch_summary.error_message = error_message
@@ -769,7 +881,7 @@ class SummaryRepository:
     def update_global_summary(
         self,
         summary_id: int,
-        summary: str,
+        summary_json: dict,
         summary_model: str,
         status: SummaryStatus = SummaryStatus.DONE,
         error_message: Optional[str] = None,
@@ -778,7 +890,7 @@ class SummaryRepository:
         with self.session_scope() as session:
             global_summary = session.get(GlobalSummary, summary_id)
             if global_summary:
-                global_summary.summary = summary
+                global_summary.summary_json = summary_json
                 global_summary.summary_model = summary_model
                 global_summary.status = status
                 global_summary.error_message = error_message
