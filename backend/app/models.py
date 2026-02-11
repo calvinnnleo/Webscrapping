@@ -18,6 +18,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    Float,
     UniqueConstraint,
     create_engine,
 )
@@ -195,6 +196,9 @@ class Article(Base):
     summary_json: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     summary_model: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     summarized_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    
+    # Analysis Results - Removed flat columns as they are now in summary_json
+    # is_relevant, relevance_score, etc. are deprecated in favor of JSONB storage
 
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
