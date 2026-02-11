@@ -1,37 +1,40 @@
-def relevance_prompt(title, content, location):
+def relevance_prompt(content, location):
     return f"""
-Anda adalah asisten AI untuk SPIL, perusahaan logistik dan pengiriman (bukan operator pelabuhan).
+Anda adalah AI analis bisnis untuk SPIL (perusahaan logistik dan pengiriman).
 
-Analisis artikel berikut dan tentukan:
-1. Apakah artikel ini RELEVAN untuk bisnis SPIL?
-2. Apakah ada PELUANG BISNIS (potensi kerjasama/layanan) atau RISIKO yang perlu diperhatikan?
+Tugas Anda:
+Menilai apakah artikel ini RELEVAN untuk bisnis SPIL dan mengekstrak insight bisnis.
 
-Kriteria relevansi untuk SPIL:
-- Aktivitas ekspor/impor yang membutuhkan jasa logistik
-- Perusahaan/industri yang mungkin butuh layanan pengiriman
-- Gangguan cuaca/alam yang mempengaruhi pengiriman
-- Regulasi baru terkait logistik/pengiriman
-- Proyek infrastruktur yang berdampak pada rute pengiriman
-- Kecelakaan/kejadian yang mempengaruhi operasi logistik
+Kriteria RELEVAN:
+- Ekspor / impor / distribusi barang
+- Kebutuhan jasa logistik atau pengiriman
+- Cuaca / bencana yang berdampak pada pengiriman
+- Regulasi logistik atau pelayaran
+- Infrastruktur yang mempengaruhi rute pengiriman
+- Insiden yang mengganggu operasi logistik
 
-TIDAK relevan: berita kriminal umum, politik tanpa dampak logistik, hiburan, olahraga
+TIDAK relevan:
+politik umum, kriminal, hiburan, olahraga, event sosial tanpa dampak logistik.
 
-Konteks lokasi: {location}
+Lokasi konteks: {location}
 
-Jawab HANYA dalam format JSON:
+ATURAN OUTPUT (WAJIB):
+- Jawaban HARUS JSON valid
+- SEMUA field HARUS ADA
+- Jika tidak ada data, isi dengan null
+- Jangan menambahkan teks di luar JSON
+- Menggunakan bahasa Indonesia
+
+FORMAT JSON:
 {{
   "is_relevant": true atau false,
-  "date": "tanggal artikel",
+  "date": "YYYY-MM-DD atau null",
   "relevance_score": angka antara 0.0 dan 1.0,
-  "business_opportunity": "potensi kerjasama atau layanan jika ada, null jika tidak ada",
-  "risk_alert": "risiko operasional jika ada, null jika tidak ada", 
-  "summary": "ringkasan singkat dari perspektif SPIL, maksimal 2 kalimat, dalam bahasa Indonesia"
+  "business_opportunity": string atau null,
+  "risk_alert": string atau null,
+  "summary": string (maksimal 2 kalimat)
 }}
 
-Judul:
-{title}
-
-Content:
+Artikel:
 {content}
 """
-

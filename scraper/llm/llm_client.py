@@ -27,6 +27,11 @@ class RateLimitError(Exception):
         self.retry_after = retry_after
 
 
+class QuotaExhaustedError(Exception):
+    """Raised when all LLM providers are rate limited/exhausted."""
+    pass
+
+
 @dataclass
 class RateLimiter:
     """Simple rate limiter with token bucket."""
@@ -58,8 +63,9 @@ class RateLimiter:
     def record_limit_hit(self, retry_after: int = 60):
         """Called when we hit a 429 - clear recent requests and pause."""
         self._request_times = []
-        print(f"    [Rate limit] Hit limit, waiting {retry_after}s...")
-        time.sleep(retry_after)
+        print(f"    [Rate limit] Hit limit, marking exhausted for {retry_after}s...")
+        # Do NOT sleep here. Let the orchestrator decide to switch providers.
+        # time.sleep(retry_after)
 
 
 class LLMProvider:
@@ -123,6 +129,11 @@ class GeminiProvider(LLMProvider):
                 self.mark_exhausted(cooldown)
                 raise RateLimitError(f"Gemini rate limited", cooldown)
             raise
+            
+            if response and response.usage_metadata:
+                usage = response.usage_metadata
+                print(f"    [Usage] Prompt: {usage.prompt_token_count}, Completion: {usage.candidates_token_count}, Total: {usage.total_token_count}")
+            return response.text
 
 
 class GroqProvider(LLMProvider):
@@ -143,7 +154,8 @@ class GroqProvider(LLMProvider):
         from openai import OpenAI
         self.client = OpenAI(
             api_key=GROQ_API_KEY,
-            base_url="https://api.groq.com/openai/v1"
+            base_url="https://api.groq.com/openai/v1",
+            max_retries=0  # Disable internal retries to allow fast failover
         )
         self.model = model
     
@@ -157,8 +169,13 @@ class GroqProvider(LLMProvider):
                     {"role": "user", "content": prompt}
                 ],
                 temperature=0.2,  # Low temp for consistent summarization
-                max_tokens=250,   # Limit output tokens
+                max_tokens=1000,   # Limit output tokens
             )
+            # Log usage if available
+            if hasattr(response, 'usage') and response.usage:
+                u = response.usage
+                print(f"    [Usage] Prompt: {u.prompt_tokens}, Completion: {u.completion_tokens}, Total: {u.total_tokens}")
+                
             return response.choices[0].message.content
         except Exception as e:
             error_str = str(e)
@@ -171,6 +188,52 @@ class GroqProvider(LLMProvider):
                 self.rate_limiter.record_limit_hit(cooldown)
                 self.mark_exhausted(cooldown)
                 raise RateLimitError(f"Groq rate limited", cooldown)
+            raise
+
+
+
+class KoboldProvider(LLMProvider):
+    """
+    Kobold/vLLM provider at specific endpoint.
+    Uses OpenAI-compatible API.
+    """
+    
+    def __init__(self, base_url: str = "http://pe.spil.co.id/kobold/v1"):
+        super().__init__("Kobold", rpm_limit=60)
+        
+        from openai import OpenAI
+        self.client = OpenAI(
+            api_key="kobold",  # Dummy key usually sufficient
+            base_url=base_url,
+            max_retries=0
+        )
+        self.model = "model"  # Placeholder model name
+    
+    def call(self, prompt: str) -> str:
+        self.rate_limiter.wait_if_needed()
+        
+        try:
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.2,
+                max_tokens=500,
+            )
+            # Log usage if available
+            if hasattr(response, 'usage') and response.usage:
+                u = response.usage
+                print(f"    [Usage] Prompt: {u.prompt_tokens}, Completion: {u.completion_tokens}, Total: {u.total_tokens}")
+
+            return response.choices[0].message.content
+        except Exception as e:
+            error_str = str(e)
+            # Check for common rate limit errors even on internal APIs
+            if "429" in error_str:
+                self.rate_limiter.record_limit_hit(60)
+                self.mark_exhausted(60)
+                raise RateLimitError(f"Kobold rate limited", 60)
             raise
 
 
@@ -189,7 +252,7 @@ class MultiProviderLLM:
         self.last_used_provider: Optional[str] = None
         
         # Default provider order
-        provider_names = providers or ["groq-8b", "gemini", "groq-70b"]
+        provider_names = providers or ["kobold", "groq-8b", "gemini", "groq-70b"]
         
         for name in provider_names:
             try:
@@ -202,6 +265,9 @@ class MultiProviderLLM:
                 elif name.lower() == "gemini":
                     self.providers.append(GeminiProvider())
                     print(f"  [LLM] Gemini initialized")
+                elif name.lower() == "kobold":
+                    self.providers.append(KoboldProvider())
+                    print(f"  [LLM] Kobold initialized")
             except Exception as e:
                 print(f"  [LLM] Failed to init {name}: {e}")
         
@@ -227,6 +293,11 @@ class MultiProviderLLM:
                 errors.append(f"{provider.name}: {e}")
                 continue
         
+        # If we exhausted all providers (or none were available)
+        if all(not p.is_available() for p in self.providers):
+             print("  [LLM] All providers exhausted. Stopping as requested.")
+             raise QuotaExhaustedError("All providers are rate limited.")
+
         raise RuntimeError(f"All providers failed: {'; '.join(errors)}")
     
     def get_last_provider(self) -> Optional[str]:

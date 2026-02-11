@@ -62,30 +62,47 @@ def get_pending_articles(session: Session, limit: int = 10) -> list[dict]:
     return articles
 
 
+def get_pending_count(session: Session) -> int:
+    """Get the total number of pending articles."""
+    query = text("""
+        SELECT COUNT(*) 
+        FROM articles 
+        WHERE summary_status = 'pending' 
+          AND scrape_status = 'done'
+          AND content_text IS NOT NULL
+          AND title IS NOT NULL
+    """)
+    return session.execute(query).scalar()
+
+
+def mark_batch_processing(session: Session, article_ids: list[int]) -> None:
+    """Mark a batch of articles as processing."""
+    if not article_ids:
+        return
+        
+    query = text("""
+        UPDATE articles 
+        SET summary_status = 'processing', updated_at = :updated_at
+        WHERE id = ANY(:article_ids)
+    """)
+    session.execute(query, {"article_ids": article_ids, "updated_at": datetime.utcnow()})
+
+
 def update_article_summary(
     session: Session,
     article_id: int,
-    summary: Optional[str] = None,
-    is_relevant: Optional[bool] = None,
-    relevance_score: Optional[float] = None,
+    summary_json: dict,
     summary_model: str = "gemini",
-    status: str = "done"
+    status: str = "done",
 ) -> None:
     """
-    Update an article with LLM classification/summary results.
-    
-    Args:
-        session: Database session
-        article_id: ID of the article to update
-        summary: Generated summary text
-        is_relevant: Whether the article is relevant
-        relevance_score: Confidence score (0-1)
-        summary_model: Name of the LLM model used
-        status: New summary_status value (done, failed, skipped)
+    Update an article with LLM classification/summary results (JSONB).
     """
+    import json
+    
     query = text("""
         UPDATE articles 
-        SET summary = :summary,
+        SET summary_json = :summary_json,
             summary_status = :status,
             summary_model = :model,
             summarized_at = :summarized_at,
@@ -95,7 +112,7 @@ def update_article_summary(
     
     session.execute(query, {
         "article_id": article_id,
-        "summary": summary,
+        "summary_json": json.dumps(summary_json),
         "status": status,
         "model": summary_model,
         "summarized_at": datetime.utcnow(),

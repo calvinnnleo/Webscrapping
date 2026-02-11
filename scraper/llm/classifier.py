@@ -4,20 +4,29 @@ Article classifier using LLM with caching and pre-digest.
 
 import json
 import re
-from .llm_client import call_llm, get_last_model_used, passes_quality_gate
+from .llm_client import call_llm, get_last_model_used, passes_quality_gate, QuotaExhaustedError
 from .prompts import relevance_prompt
 from .content_digest import pre_digest, compute_content_hash
 from .llm_cache import get_cached_result, save_cached_result
 
 
 def extract_json(text: str) -> str:
-    """Remove markdown code fences if present."""
+    """
+    Extract JSON from text, handling markdown fences and surrounding text.
+    """
     text = text.strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```(?:json)?", "", text)
-        text = re.sub(r"```$", "", text)
-    return text.strip()
-
+    
+    # Try to find JSON block in markdown
+    match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
+    if match:
+        return match.group(1)
+            
+    # Try to find just braces
+    match = re.search(r"(\{.*\})", text, re.DOTALL)
+    if match:
+        return match.group(1)
+        
+    return text
 
 def classify_article(
     title: str, 
@@ -28,16 +37,6 @@ def classify_article(
 ) -> dict:
     """
     Classify an article using LLM with caching and pre-digest.
-    
-    Args:
-        title: Article title
-        content: Article content (will be pre-digested)
-        location: Detected location
-        url: Article URL (for cache key)
-        use_cache: Whether to use caching
-        
-    Returns:
-        Classification result dict
     """
     # Check cache first
     if use_cache:
@@ -47,18 +46,23 @@ def classify_article(
             return cached
     
     # Pre-digest content to reduce tokens
-    digested_content = pre_digest(title, content, max_chars=1500, max_paragraphs=4)
+    # Pass empty title so we don't reserve space for it, and don't include it in prompt
+    digested_content = pre_digest("", content, max_chars=1500, max_paragraphs=4)
     
-    # Build prompt
-    prompt = relevance_prompt(title, digested_content, location)
+    # Build prompt (title removed)
+    prompt = relevance_prompt(digested_content, location)
     
-    # Call LLM
+    raw = ""
     try:
         raw = call_llm(prompt)
         cleaned = extract_json(raw)
         result = json.loads(cleaned)
         result["model"] = get_last_model_used()
         
+        # Ensure summary exists
+        if "summary" not in result or not result["summary"]:
+            result["summary"] = "No summary provided by LLM."
+            
         # Check quality gate
         summary = result.get("summary", "")
         if not passes_quality_gate(result, summary):
@@ -71,19 +75,28 @@ def classify_article(
         return result
         
     except json.JSONDecodeError as e:
+        # Fallback: use raw output as summary if it looks like text
+        fallback_summary = f"[Error parsing JSON] Raw output: {raw[:200]}..."
         result = {
             "is_relevant": False,
             "relevance_score": 0.0,
-            "raw": raw if 'raw' in dir() else "",
+            "summary": fallback_summary,
+            "raw": raw,
             "error": str(e),
             "model": get_last_model_used()
         }
         return result
+        
+    except QuotaExhaustedError:
+        # Re-raise to stop the worker
+        raise
+
     except Exception as e:
         # Don't cache errors
         return {
             "is_relevant": None,
             "relevance_score": None,
+            "summary": f"Error processing: {str(e)}",
             "error": str(e),
             "model": get_last_model_used()
         }

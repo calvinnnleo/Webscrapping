@@ -18,10 +18,11 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    Float,
     UniqueConstraint,
     create_engine,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
@@ -182,10 +183,13 @@ class Article(Base):
     )  # Balikpapan, Makassar, Medan
     classification_version: Mapped[str] = mapped_column(String(20), default="1.0")
 
-    # LLM Summary (to be filled later)
-    summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # LLM Summary (JSONB structured)
+    summary_json: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     summary_model: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     summarized_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    
+    # Analysis Results - Removed flat columns as they are now in summary_json
+    # is_relevant, relevance_score, etc. are deprecated in favor of JSONB storage
 
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

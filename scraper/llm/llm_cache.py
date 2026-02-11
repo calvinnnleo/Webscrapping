@@ -158,3 +158,27 @@ def clear_cache(older_than_days: int = None):
         
     finally:
         conn.close()
+
+
+if __name__ == "__main__":
+    import argparse
+    
+    parser = argparse.ArgumentParser(description="Manage LLM cache")
+    parser.add_argument("--clear", action="store_true", help="Clear the entire cache")
+    parser.add_argument("--stats", action="store_true", help="Show cache statistics")
+    
+    args = parser.parse_args()
+    
+    if args.clear:
+        count = clear_cache()
+        print(f"Cache cleared. {count} entries removed.") # Note: rowcount might be -1 depending on sqlite version/driver for delete without where, but usually verified.
+        # Actually verify deletion
+        stats = get_cache_stats()
+        print(f"Remaining entries: {stats.get('total_entries', 0)}")
+        
+    if args.stats or not args.clear:
+        stats = get_cache_stats()
+        print("Cache Statistics:")
+        print(f"  Total Entries: {stats.get('total_entries', 0)}")
+        print(f"  Total Hits:    {stats.get('total_hits', 0)}")
+        print(f"  Database:      {CACHE_DB}")
