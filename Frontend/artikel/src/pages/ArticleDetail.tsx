@@ -1,37 +1,109 @@
 import { useParams, useNavigate } from "react-router-dom";
-import { useEffect } from "react";
-import { mockArticles } from "@/constants/mockArticles";
+import { useEffect, useState } from "react";
 import { WeatherWidget } from "@/components/WeatherWidget";
 import { ArticleCard } from "@/components/articles/ArticleCard";
-import { ScrollToTopButton } from "@/components/ScrollToTopButton"; // Import komponen baru
+import { ScrollToTopButton } from "@/components/ScrollToTopButton";
+import { fetchArticleById, fetchArticles } from "@/services/articleService";
+import type { Article } from "@/types/Article";
 
-type ContentBlock =
-  | {
-      type: "paragraph";
-      content: string;
-    }
-  | {
-      type: "section";
-      title: string;
-      paragraphs?: string[];
-      content?: {
-        subtitle: string;
-        items: string[];
-      }[];
-    };
+// Fallback mock
+import { mockArticles } from "@/constants/mockArticles";
 
 export function ArticleDetail() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
 
-  const article = mockArticles.find((a) => a.slug === slug);
+  const [article, setArticle] = useState<Article | null>(null);
+  const [relatedArticles, setRelatedArticles] = useState<Article[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
 
-  // Scroll to top saat component mount atau slug berubah
+  // Scroll to top when slug changes
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [slug]); // Tambahkan slug sebagai dependency
+  }, [slug]);
 
-  if (!article) {
+  // Load article
+  useEffect(() => {
+    if (!slug) return;
+
+    (async () => {
+      setLoading(true);
+      setNotFound(false);
+
+      // Extract numeric id from slug (our slug format: "title-text-{id}")
+      const idMatch = slug.match(/-(\d+)$/);
+      const articleId = idMatch ? idMatch[1] : null;
+
+      let found: Article | null = null;
+
+      if (articleId) {
+        // Try API first
+        found = await fetchArticleById(articleId);
+      }
+
+      // Fall back to mock data if API didn't return anything
+      if (!found) {
+        const mock = mockArticles.find((a) => a.slug === slug);
+        if (mock) found = mock;
+      }
+
+      if (!found) {
+        setNotFound(true);
+        setLoading(false);
+        return;
+      }
+
+      setArticle(found);
+
+      // Fetch related articles from the same branch
+      try {
+        const related = await fetchArticles({
+          page: 1,
+          pageSize: 4,
+          branchId: found.cabang,
+        });
+        setRelatedArticles(
+          related.articles.filter((a) => a.id !== found!.id).slice(0, 3)
+        );
+      } catch {
+        // Fallback to mock related
+        setRelatedArticles(
+          mockArticles
+            .filter(
+              (a) => a.cabang === found!.cabang && a.slug !== found!.slug
+            )
+            .slice(0, 3)
+        );
+      }
+
+      setLoading(false);
+    })();
+  }, [slug]);
+
+  // Handler
+  const handleBackToArticles = () => {
+    navigate("/", { state: { scrollToSection: "articles" } });
+  };
+
+  // ----- LOADING STATE -----
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="animate-pulse space-y-6">
+            <div className="h-10 w-32 bg-gray-200 rounded-lg" />
+            <div className="h-8 w-full bg-gray-200 rounded-lg" />
+            <div className="h-64 bg-gray-200 rounded-xl" />
+            <div className="h-96 bg-gray-200 rounded-xl" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ----- NOT FOUND STATE -----
+  if (notFound || !article) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-20 text-center">
         <h1 className="text-3xl font-bold mb-4">Artikel tidak ditemukan</h1>
@@ -45,104 +117,11 @@ export function ArticleDetail() {
     );
   }
 
-  // Handler untuk back ke section 2
-  const handleBackToArticles = () => {
-    navigate("/", { state: { scrollToSection: "articles" } });
-  };
-
-  // Ambil 3 artikel terkait dari cabang yang sama (exclude artikel saat ini)
-  const relatedArticles = mockArticles
-    .filter((a) => a.cabang === article.cabang && a.slug !== article.slug)
-    .slice(0, 3);
-
-  const fullContent: ContentBlock[] = [
-    {
-      type: "paragraph",
-      content:
-        "Pemerintah mengumumkan dimulainya pembangunan IKN tahap 3 pada Maret 2026 dengan anggaran Rp 45 triliun. Fokus utama meliputi fasilitas pendidikan, kesehatan, dan ruang hijau. Tahap sebelumnya sudah 85% selesai.",
-    },
-    {
-      type: "section",
-      title: "Rincian Proyek Tahap 3",
-      content: [
-        {
-          subtitle: "Fasilitas Kesehatan",
-          items: [
-            "RSUD dengan kapasitas 500 tempat tidur",
-            "10 Puskesmas tersebar di berbagai kawasan",
-            "Klinik kesehatan 24 jam di setiap cluster perumahan",
-          ],
-        },
-        {
-          subtitle: "Fasilitas Pendidikan",
-          items: [
-            "Sekolah internasional berstandar global",
-            "Universitas negeri cabang IKN",
-            "Pusat pelatihan vokasi untuk tenaga kerja lokal",
-          ],
-        },
-        {
-          subtitle: "Ruang Terbuka Hijau",
-          items: [
-            "Taman kota seluas 50 hektar",
-            "Hutan kota sebagai paru-paru IKN",
-            "Waterfront park di sepanjang sungai",
-          ],
-        },
-        {
-          subtitle: "Transportasi Berkelanjutan",
-          items: [
-            "50 unit bus listrik",
-            "20 titik SPKLU",
-            "Jalur sepeda sepanjang 30 km",
-          ],
-        },
-      ],
-    },
-    {
-      type: "section",
-      title: "Target Penyelesaian",
-      paragraphs: [
-        "Tahap 3 ditargetkan selesai pada akhir 2027.",
-        "Tingkat kesiapan IKN akan mencapai 95% dan siap dihuni penuh pada awal 2028.",
-      ],
-    },
-    {
-      type: "section",
-      title: "Dampak Ekonomi Regional",
-      paragraphs: [
-        "Pembangunan tahap 3 diperkirakan menyerap 50.000 tenaga kerja.",
-        "Pertumbuhan ekonomi Kalimantan Timur diproyeksikan meningkat hingga 7.2% pada 2026–2027.",
-      ],
-    },
-    {
-      type: "section",
-      title: "Tantangan dan Solusi",
-      content: [
-        {
-          subtitle: "Ketersediaan Tenaga Kerja",
-          items: [
-            "Pelatihan vokasi untuk tenaga kerja lokal",
-            "Kolaborasi dengan universitas dan SMK",
-          ],
-        },
-        {
-          subtitle: "Logistik Material",
-          items: [
-            "Pembangunan pelabuhan khusus material konstruksi",
-            "Optimalisasi jalur distribusi regional",
-          ],
-        },
-        {
-          subtitle: "Dampak Lingkungan",
-          items: [
-            "Standar green construction",
-            "Penerapan zero waste policy",
-          ],
-        },
-      ],
-    },
-  ];
+  /* Split content_text into readable paragraphs */
+  const contentParagraphs = (article.content || article.summary || "")
+    .split(/\n{2,}|\r\n{2,}/)
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -165,7 +144,11 @@ export function ArticleDetail() {
 
             <div>
               <p className="text-sm font-semibold uppercase mb-1">Sumber</p>
-              <p className="font-semibold text-lg">Prokal - {article.cabang}</p>
+              <p className="font-semibold text-lg">
+                {article.source_id
+                  ? article.source_id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+                  : article.cabang}
+              </p>
             </div>
 
             <div>
@@ -187,6 +170,17 @@ export function ArticleDetail() {
             <span className="px-4 py-2 border-2 text-sm font-bold rounded-lg uppercase">
               {article.category}
             </span>
+            {article.tags &&
+              article.tags
+                .filter((t) => t !== article.category)
+                .map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-4 py-2 border-2 text-sm font-bold rounded-lg uppercase"
+                  >
+                    {tag}
+                  </span>
+                ))}
             <span className="px-4 py-2 border-2 text-sm font-bold rounded-lg uppercase">
               {article.cabang}
             </span>
@@ -204,61 +198,48 @@ export function ArticleDetail() {
           <p className="leading-relaxed text-lg mb-4">{article.summary}</p>
           <div className="flex justify-between text-sm border-t pt-3">
             <span>Model: gemini-pro</span>
-            <span>Diringkas: {new Date().toLocaleDateString("id-ID")}</span>
+            <span>
+              Diringkas: {new Date().toLocaleDateString("id-ID")}
+            </span>
           </div>
         </div>
+
+        {/* Original Source Link */}
+        {article.url && (
+          <div className="mb-8">
+            <a
+              href={article.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2 border rounded-lg text-blue-600 hover:bg-blue-50 transition-all text-sm font-medium"
+            >
+              🔗 Baca artikel asli
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+            </a>
+          </div>
+        )}
 
         {/* Article Content */}
         <div className="bg-white border rounded-xl p-8 shadow-sm">
           <div className="prose prose-lg max-w-none">
-            {fullContent.map((block, index) => {
-              if (block.type === "paragraph") {
-                return (
-                  <p key={index} className="mb-4 leading-relaxed">
-                    {block.content}
-                  </p>
-                );
-              }
-
-              if (block.type === "section") {
-                return (
-                  <div key={index} className="mt-10">
-                    <h2 className="text-2xl font-bold mb-4 border-b pb-2">
-                      {block.title}
-                    </h2>
-
-                    {block.paragraphs &&
-                      block.paragraphs.map((p, i) => (
-                        <p key={i} className="mb-4 leading-relaxed">
-                          {p}
-                        </p>
-                      ))}
-
-                    {block.content &&
-                      block.content.map((sub, i) => (
-                        <div key={i} className="mb-6">
-                          <h3 className="text-lg font-semibold mb-2">
-                            {sub.subtitle}
-                          </h3>
-                          <ul className="list-disc ml-6 space-y-2">
-                            {sub.items.map((item, j) => (
-                              <li key={j}>{item}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
-                  </div>
-                );
-              }
-
-              return null;
-            })}
+            {contentParagraphs.length > 0 ? (
+              contentParagraphs.map((paragraph, index) => (
+                <p key={index} className="mb-4 leading-relaxed">
+                  {paragraph}
+                </p>
+              ))
+            ) : (
+              <p className="text-gray-500 italic">
+                Konten lengkap artikel tidak tersedia.
+              </p>
+            )}
           </div>
         </div>
 
-        {/* SECTION BARU: CUACA + ARTIKEL TERKAIT */}
+        {/* RELATED INFO SECTION */}
         <div className="mt-16 mb-12">
-          {/* Header Section */}
           <div className="mb-8">
             <h2 className="text-3xl font-bold mb-2">Informasi Terkait</h2>
             <p className="text-lg text-gray-600">
@@ -310,7 +291,6 @@ export function ArticleDetail() {
         </div>
       </div>
 
-      {/* Scroll to Top Button - Floating */}
       <ScrollToTopButton />
     </div>
   );

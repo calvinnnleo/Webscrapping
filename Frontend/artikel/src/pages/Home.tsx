@@ -1,33 +1,136 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "react-router-dom";
-import { mockArticles } from "@/constants/mockArticles";
 import { cabangList } from "@/constants/cabang";
 import { categories } from "@/constants/categories";
 import { ArticleCard } from "@/components/articles/ArticleCard";
 import { TopArticleCard } from "@/components/articles/TopArticleCard";
 import { WeatherWidget } from "@/components/WeatherWidget";
 import { WeatherDashboard } from "@/components/weatherDashboard";
-import { ScrollToTopButton } from "@/components/ScrollToTopButton"; 
+import { ScrollToTopButton } from "@/components/ScrollToTopButton";
+import { fetchArticles, type PaginatedArticles } from "@/services/articleService";
+import type { Article } from "@/types/Article";
+
+// Fallback mock data so the UI is never completely empty
+import { mockArticles } from "@/constants/mockArticles";
 
 const ITEMS_PER_PAGE = 6;
 
 export function Home() {
   const location = useLocation();
   const articlesRef = useRef<HTMLElement>(null);
-  
+
+  // Filters
   const [selectedCabang, setSelectedCabang] = useState<string>("Semua Cabang");
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [currentPage, setCurrentPage] = useState(1);
 
+  // Data from API
+  const [articles, setArticles] = useState<Article[]>([]);
+  const [topArticles, setTopArticles] = useState<Article[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [usingMock, setUsingMock] = useState(false);
+
+  // Scroll to articles section if navigated from article detail
   useEffect(() => {
     if (location.state?.scrollToSection === "articles" && articlesRef.current) {
       setTimeout(() => {
-        articlesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        articlesRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
       }, 100);
     }
   }, [location]);
 
+  // Fetch top 5 articles on mount
+  useEffect(() => {
+    (async () => {
+      try {
+        const result = await fetchArticles({ page: 1, pageSize: 5 });
+        setTopArticles(result.articles);
+      } catch {
+        // fallback
+        setTopArticles(mockArticles.slice(0, 5));
+      }
+    })();
+  }, []);
+
+  // Main fetch – triggered by filter/search/page changes
+  const loadArticles = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      // Build params
+      const tag =
+        selectedCategories.length === 1 ? selectedCategories[0] : undefined;
+
+      const result: PaginatedArticles = await fetchArticles({
+        page: currentPage,
+        pageSize: ITEMS_PER_PAGE,
+        branchId:
+          selectedCabang !== "Semua Cabang" ? selectedCabang : undefined,
+        tag,
+        search: searchQuery || undefined,
+      });
+
+      let filtered = result.articles;
+
+      // Client‑side multi‑category filter (API only supports single tag)
+      if (selectedCategories.length > 1) {
+        filtered = filtered.filter(
+          (a) =>
+            selectedCategories.includes(a.category) ||
+            (a.tags && a.tags.some((t) => selectedCategories.includes(t)))
+        );
+      }
+
+      setArticles(filtered);
+      setTotalItems(result.total);
+      setTotalPages(result.totalPages);
+      setUsingMock(false);
+    } catch (err) {
+      console.warn("API unavailable, falling back to mock data", err);
+
+      // Client-side filtering on mock data
+      let filtered = mockArticles.filter((article) => {
+        const matchCabang =
+          selectedCabang === "Semua Cabang" ||
+          article.cabang === selectedCabang;
+        const matchCategory =
+          selectedCategories.length === 0 ||
+          selectedCategories.includes(article.category);
+        const matchSearch =
+          !searchQuery ||
+          article.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          article.summary.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchCabang && matchCategory && matchSearch;
+      });
+
+      const total = filtered.length;
+      const tp = Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
+      const safePage = Math.min(currentPage, tp);
+      const start = (safePage - 1) * ITEMS_PER_PAGE;
+
+      setArticles(filtered.slice(start, start + ITEMS_PER_PAGE));
+      setTotalItems(total);
+      setTotalPages(tp);
+      setUsingMock(true);
+      setError("Backend tidak tersedia – menampilkan data contoh.");
+    } finally {
+      setLoading(false);
+    }
+  }, [currentPage, selectedCabang, selectedCategories, searchQuery]);
+
+  useEffect(() => {
+    loadArticles();
+  }, [loadArticles]);
+
+  // Handlers
   const handleCabangChange = (cabang: string) => {
     setSelectedCabang(cabang);
     setCurrentPage(1);
@@ -35,7 +138,9 @@ export function Home() {
 
   const handleCategoryToggle = (category: string) => {
     setSelectedCategories((prev) =>
-      prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]
+      prev.includes(category)
+        ? prev.filter((c) => c !== category)
+        : [...prev, category]
     );
     setCurrentPage(1);
   };
@@ -44,35 +149,6 @@ export function Home() {
     setSearchQuery(value);
     setCurrentPage(1);
   };
-
-  const filteredArticles = mockArticles.filter((article) => {
-    const matchCabang =
-      selectedCabang === "Semua Cabang" || article.cabang === selectedCabang;
-
-    const matchCategory =
-      selectedCategories.length === 0 ||
-      selectedCategories.includes(article.category);
-
-    const matchSearch =
-      searchQuery === "" ||
-      article.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      article.summary.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      article.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      article.cabang.toLowerCase().includes(searchQuery.toLowerCase());
-
-    return matchCabang && matchCategory && matchSearch;
-  });
-
-  const totalItems = filteredArticles.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE));
-  const safePage = Math.min(currentPage, totalPages);
-  const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const paginatedArticles = filteredArticles.slice(
-    startIndex,
-    startIndex + ITEMS_PER_PAGE
-  );
-
-  const topArticles = mockArticles.slice(0, 5);
 
   const handlePageChange = (page: number) => {
     if (page < 1 || page > totalPages) return;
@@ -105,7 +181,9 @@ export function Home() {
       <section ref={articlesRef} id="articles" className="mb-24">
         <div className="mb-10">
           <h2 className="text-4xl font-bold mb-2">ARTIKEL TERBARU</h2>
-          <p className="text-xl">Filter dan cari artikel berdasarkan preferensi Anda</p>
+          <p className="text-xl">
+            Filter dan cari artikel berdasarkan preferensi Anda
+          </p>
         </div>
 
         {/* FILTER WRAPPER */}
@@ -210,7 +288,8 @@ export function Home() {
           {searchQuery && (
             <div className="mt-3 flex items-center gap-2">
               <p className="text-sm text-gray-600">
-                Mencari: <span className="font-semibold">"{searchQuery}"</span>
+                Mencari:{" "}
+                <span className="font-semibold">"{searchQuery}"</span>
               </p>
               <button
                 onClick={() => handleSearchChange("")}
@@ -222,73 +301,99 @@ export function Home() {
           )}
         </div>
 
-        {/* INFO HASIL FILTER */}
-        <div className="mb-6">
+        {/* STATUS BAR */}
+        <div className="mb-6 flex items-center justify-between">
           <p className="text-lg font-semibold">
-            Menampilkan {paginatedArticles.length} dari {totalItems} artikel
+            Menampilkan {articles.length} dari {totalItems} artikel
             {searchQuery && ` | Pencarian: "${searchQuery}"`}
-            {selectedCabang !== "Semua Cabang" && ` | Cabang: ${selectedCabang}`}
+            {selectedCabang !== "Semua Cabang" &&
+              ` | Cabang: ${selectedCabang}`}
             {selectedCategories.length > 0 &&
               ` | Kategori: ${selectedCategories.join(", ")}`}
           </p>
-        </div>
-
-        {/* GRID ARTIKEL */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-10">
-          {paginatedArticles.length > 0 ? (
-            paginatedArticles.map((article) => (
-              <ArticleCard key={article.id} article={article} />
-            ))
-          ) : (
-            <div className="col-span-3 text-center py-20">
-              <p className="text-xl font-semibold text-gray-500 mb-2">
-                Tidak ada artikel yang sesuai dengan pencarian dan filter
-              </p>
-              <button
-                onClick={() => {
-                  setSearchQuery("");
-                  setSelectedCabang("Semua Cabang");
-                  setSelectedCategories([]);
-                  setCurrentPage(1);
-                }}
-                className="mt-4 px-4 py-2 border rounded-lg hover:bg-gray-100 transition-all"
-              >
-                Reset Semua Filter
-              </button>
-            </div>
+          {usingMock && (
+            <span className="text-xs text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
+              Data contoh
+            </span>
           )}
         </div>
+
+        {/* ERROR / INFO */}
+        {error && (
+          <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-sm">
+            ⚠️ {error}
+          </div>
+        )}
+
+        {/* LOADING */}
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-10">
+            {Array.from({ length: ITEMS_PER_PAGE }).map((_, i) => (
+              <div
+                key={i}
+                className="h-64 border rounded-2xl bg-white animate-pulse"
+              />
+            ))}
+          </div>
+        ) : (
+          /* GRID ARTIKEL */
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-10">
+            {articles.length > 0 ? (
+              articles.map((article) => (
+                <ArticleCard key={article.id} article={article} />
+              ))
+            ) : (
+              <div className="col-span-3 text-center py-20">
+                <p className="text-xl font-semibold text-gray-500 mb-2">
+                  Tidak ada artikel yang sesuai dengan pencarian dan filter
+                </p>
+                <button
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSelectedCabang("Semua Cabang");
+                    setSelectedCategories([]);
+                    setCurrentPage(1);
+                  }}
+                  className="mt-4 px-4 py-2 border rounded-lg hover:bg-gray-100 transition-all"
+                >
+                  Reset Semua Filter
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* PAGINATION */}
         {totalPages > 1 && (
           <div className="flex items-center justify-center gap-3">
             <button
-              onClick={() => handlePageChange(safePage - 1)}
-              disabled={safePage === 1}
+              onClick={() => handlePageChange(currentPage - 1)}
+              disabled={currentPage === 1}
               className="px-4 py-2 border rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-100 transition-all"
             >
               Prev
             </button>
 
             <div className="flex items-center gap-2">
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                <button
-                  key={page}
-                  onClick={() => handlePageChange(page)}
-                  className={`px-4 py-2 border rounded-lg text-sm transition-all ${
-                    page === safePage
-                      ? "bg-black text-white font-bold border-black"
-                      : "hover:bg-gray-100"
-                  }`}
-                >
-                  {page}
-                </button>
-              ))}
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                (page) => (
+                  <button
+                    key={page}
+                    onClick={() => handlePageChange(page)}
+                    className={`px-4 py-2 border rounded-lg text-sm transition-all ${page === currentPage
+                        ? "bg-black text-white font-bold border-black"
+                        : "hover:bg-gray-100"
+                      }`}
+                  >
+                    {page}
+                  </button>
+                )
+              )}
             </div>
 
             <button
-              onClick={() => handlePageChange(safePage + 1)}
-              disabled={safePage === totalPages}
+              onClick={() => handlePageChange(currentPage + 1)}
+              disabled={currentPage === totalPages}
               className="px-4 py-2 border rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-100 transition-all"
             >
               Next
@@ -301,7 +406,9 @@ export function Home() {
       <section className="mb-24">
         <div className="mb-10">
           <h2 className="text-4xl font-bold mb-2">PRAKIRAAN CUACA</h2>
-          <p className="text-xl">Informasi cuaca terkini di seluruh cabang</p>
+          <p className="text-xl">
+            Informasi cuaca terkini di seluruh cabang
+          </p>
         </div>
 
         <WeatherDashboard />
