@@ -16,7 +16,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { StatCard } from "@/components/analytics/statCard";
+import { StatCard } from "@/components/analytics/StatCard";
 import { ActivityLogTable } from "@/components/analytics/ActivityLogTable";
 import { FullActivityLog } from "@/components/analytics/FullActivityLog";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
@@ -320,7 +320,7 @@ export function Analytics() {
                       outerRadius={100}
                       dataKey="count"
                       nameKey="branch"
-                      label={({ branch, count }) => `${branch}: ${count}`}
+                      label={(props: any) => `${props.branch}: ${props.count}`}
                     >
                       {dashStats.articlesByBranch.map((_entry, index) => (
                         <Cell key={index} fill={PIE_COLORS[index % PIE_COLORS.length]} />
@@ -395,8 +395,8 @@ export function Analytics() {
                 key={btn.value}
                 onClick={() => setTimeRange(btn.value)}
                 className={`px-6 py-3 rounded-lg font-semibold transition-all ${timeRange === btn.value
-                    ? "bg-blue-600 text-white shadow-md"
-                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  ? "bg-blue-600 text-white shadow-md"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                   }`}
               >
                 {btn.label}
@@ -573,10 +573,10 @@ export function Analytics() {
                       <td className="px-6 py-4 text-sm">{run.duration_seconds ? `${Math.round(run.duration_seconds)}s` : "—"}</td>
                       <td className="px-6 py-4">
                         <span className={`px-3 py-1 text-xs font-semibold rounded-full border ${run.status === "completed"
-                            ? "bg-green-100 text-green-700 border-green-200"
-                            : run.status === "failed"
-                              ? "bg-red-100 text-red-700 border-red-200"
-                              : "bg-yellow-100 text-yellow-700 border-yellow-200"
+                          ? "bg-green-100 text-green-700 border-green-200"
+                          : run.status === "failed"
+                            ? "bg-red-100 text-red-700 border-red-200"
+                            : "bg-yellow-100 text-yellow-700 border-yellow-200"
                           }`}>
                           {run.status}
                         </span>
