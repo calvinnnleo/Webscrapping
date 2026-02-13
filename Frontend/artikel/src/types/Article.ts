@@ -6,7 +6,7 @@ export interface Article {
   title: string;
   slug: string;
   summary: string;
-  category: string;      // Primary category (single string for compatibility)
+  category: string[];      // Categories (array for multiple categories)
   cabang: string;        // Balikpapan, Makassar, Medan
   publishedAt: string;
   content?: string;      // Full article content
@@ -82,8 +82,6 @@ function makeSlug(title: string | null, id: number): string {
  * Convert a backend ApiArticle into the frontend Article shape.
  */
 export function mapApiArticle(api: ApiArticle): Article {
-  const primaryTag = api.tags && api.tags.length > 0 ? api.tags[0] : "General";
-
   // Use summary if available, otherwise take first ~200 chars of content
   let summaryText = api.summary || "";
   if (!summaryText && api.content_text) {
@@ -98,7 +96,7 @@ export function mapApiArticle(api: ApiArticle): Article {
     title: api.title || "(Tanpa judul)",
     slug: makeSlug(api.title, api.id),
     summary: summaryText,
-    category: primaryTag,                    // Primary category as string
+    category: api.tags && api.tags.length > 0 ? api.tags : ["General"],  // All tags as array
     cabang: BRANCH_DISPLAY[api.branch_id] || api.branch_id,
     publishedAt: api.published_at || api.scraped_at,
     content: api.content_text || undefined,

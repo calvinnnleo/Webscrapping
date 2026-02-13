@@ -83,7 +83,7 @@ export function Home() {
       // Client‑side multi‑category filter (API only supports single tag)
       if (selectedCategories.length > 1) {
         filtered = filtered.filter((a) => {
-          const categoryMatch = selectedCategories.includes(a.category);
+          const categoryMatch = a.category.some((c) => selectedCategories.includes(c));
           const tagMatch = a.tags && a.tags.some((t) => selectedCategories.includes(t));
           return categoryMatch || tagMatch;
         });
@@ -102,20 +102,15 @@ export function Home() {
           selectedCabang === "Semua Cabang" ||
           article.cabang === selectedCabang;
 
-        // Support both array and string category (backward compatibility)
-        const articleCategories = Array.isArray(article.category) 
-          ? article.category 
-          : [article.category];
-        
         const matchCategory =
           selectedCategories.length === 0 ||
-          articleCategories.some(cat => selectedCategories.includes(cat));
+          article.category.some(cat => selectedCategories.includes(cat));
 
         const matchSearch =
           !searchQuery ||
           article.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
           article.summary.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          articleCategories.some(cat => cat.toLowerCase().includes(searchQuery.toLowerCase())) ||
+          article.category.some(cat => cat.toLowerCase().includes(searchQuery.toLowerCase())) ||
           article.cabang.toLowerCase().includes(searchQuery.toLowerCase());
 
         return matchCabang && matchCategory && matchSearch;
@@ -225,11 +220,10 @@ export function Home() {
           <div className="flex flex-wrap gap-3">
             <button
               onClick={() => handleCabangChange("Semua Cabang")}
-              className={`px-5 py-2.5 border-2 rounded-lg font-semibold transition-all ${
-                selectedCabang === "Semua Cabang"
-                  ? "bg-black text-white border-black"
-                  : "border-gray-300 hover:border-black"
-              }`}
+              className={`px-5 py-2.5 border-2 rounded-lg font-semibold transition-all ${selectedCabang === "Semua Cabang"
+                ? "bg-black text-white border-black"
+                : "border-gray-300 hover:border-black"
+                }`}
             >
               Semua Cabang
             </button>
@@ -237,11 +231,10 @@ export function Home() {
               <button
                 key={cabang}
                 onClick={() => handleCabangChange(cabang)}
-                className={`px-5 py-2.5 border-2 rounded-lg font-semibold transition-all ${
-                  selectedCabang === cabang
-                    ? "bg-black text-white border-black"
-                    : "border-gray-300 hover:border-black"
-                }`}
+                className={`px-5 py-2.5 border-2 rounded-lg font-semibold transition-all ${selectedCabang === cabang
+                  ? "bg-black text-white border-black"
+                  : "border-gray-300 hover:border-black"
+                  }`}
               >
                 {cabang}
               </button>
@@ -269,11 +262,10 @@ export function Home() {
               <button
                 key={category}
                 onClick={() => handleCategoryToggle(category)}
-                className={`px-5 py-2.5 border-2 rounded-lg font-semibold transition-all ${
-                  selectedCategories.includes(category)
-                    ? "bg-black text-white border-black"
-                    : "border-gray-300 hover:border-black"
-                }`}
+                className={`px-5 py-2.5 border-2 rounded-lg font-semibold transition-all ${selectedCategories.includes(category)
+                  ? "bg-black text-white border-black"
+                  : "border-gray-300 hover:border-black"
+                  }`}
               >
                 {category}
               </button>
@@ -397,11 +389,10 @@ export function Home() {
                   <button
                     key={page}
                     onClick={() => handlePageChange(page)}
-                    className={`px-4 py-2 border rounded-lg text-sm transition-all ${
-                      page === currentPage
-                        ? "bg-black text-white font-bold border-black"
-                        : "hover:bg-gray-100"
-                    }`}
+                    className={`px-4 py-2 border rounded-lg text-sm transition-all ${page === currentPage
+                      ? "bg-black text-white font-bold border-black"
+                      : "hover:bg-gray-100"
+                      }`}
                   >
                     {page}
                   </button>
