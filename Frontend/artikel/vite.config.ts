@@ -18,6 +18,11 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/api\/bmkg/, '/publik'),
         timeout: 10000,
       },
+      '/api': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, ''),
+      },
     },
   },
 })

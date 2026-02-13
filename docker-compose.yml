@@ -17,11 +17,51 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./database/webscrap.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      - ./database/02-seed.sql:/docker-entrypoint-initdb.d/02-seed.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d webscrap"]
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # ============================================
+  # Backend (FastAPI + Scraper)
+  # ============================================
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: spil_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:12345@db:5432/webscrap
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROK_API_KEY: ${GROK_API_KEY:-}
+      DEBUG: "True"
+      ENABLE_SCHEDULER: "false"
+      RAM_THRESHOLD_GB: "5.5"
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount data folder for exports, etc.
+      - ./data:/app/data
+
+  # ============================================
+  # Frontend (React + Vite, served via Nginx)
+  # ============================================
+  frontend:
+    build:
+      context: ./Frontend/artikel
+      dockerfile: Dockerfile
+    container_name: spil_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
 
 volumes:
   pgdata:

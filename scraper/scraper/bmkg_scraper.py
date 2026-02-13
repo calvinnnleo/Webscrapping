@@ -38,7 +38,7 @@ class WeatherData:
     local_datetime: Optional[str] = None
     forecast_date: Optional[date] = None
     scraped_at: datetime = field(default_factory=datetime.utcnow)
-
+ 
 
 @dataclass
 class WeatherAlert:
