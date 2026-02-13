@@ -1,25 +1,37 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { mockArticles } from "@/constants/mockArticles";
-import { cabangList } from "@/constants/cabang";
-import { categories } from "@/constants/categories";
-import { ArticleCard } from "@/components/articles/ArticleCard";
 import { TopArticleCard } from "@/components/articles/TopArticleCard";
-import { WeatherWidget } from "@/components/WeatherWidget";
-import { WeatherDashboard } from "@/components/weatherDashboard";
-import { ScrollToTopButton } from "@/components/ScrollToTopButton"; 
-
-const ITEMS_PER_PAGE = 6;
+import { ArticleResults } from "@/components/articles/ArticleResults";
+import { WeatherBanner } from "@/components/sections/WeatherBanner";
+import { FilterSection } from "@/components/sections/FilterSection";
+import { SearchSection } from "@/components/sections/SearchSection";
+import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 
 export function Home() {
   const location = useLocation();
   const articlesRef = useRef<HTMLElement>(null);
-  
+
+  // State Management
   const [selectedCabang, setSelectedCabang] = useState<string>("Semua Cabang");
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [currentPage, setCurrentPage] = useState(1);
+  const [articlesPerPage, setArticlesPerPage] = useState(12);
 
+  const perPageOptions = [6, 8, 12, 20, 30];
+
+  // Weather data untuk semua cabang
+  const weatherData = [
+    { location: "Balikpapan", temperature: 32, condition: "Cerah Berawan", humidity: 75 },
+    { location: "Makassar", temperature: 30, condition: "Berawan", humidity: 70 },
+    { location: "Medan", temperature: 28, condition: "Hujan Ringan", humidity: 85 },
+    { location: "Jakarta", temperature: 31, condition: "Cerah", humidity: 68 },
+    { location: "Surabaya", temperature: 33, condition: "Panas", humidity: 72 },
+    { location: "Bandung", temperature: 26, condition: "Sejuk", humidity: 78 },
+  ];
+
+  // Scroll to articles section
   useEffect(() => {
     if (location.state?.scrollToSection === "articles" && articlesRef.current) {
       setTimeout(() => {
@@ -28,6 +40,7 @@ export function Home() {
     }
   }, [location]);
 
+  // Handler Functions
   const handleCabangChange = (cabang: string) => {
     setSelectedCabang(cabang);
     setCurrentPage(1);
@@ -40,45 +53,67 @@ export function Home() {
     setCurrentPage(1);
   };
 
+  const handleCategoryReset = () => {
+    setSelectedCategories([]);
+    setCurrentPage(1);
+  };
+
   const handleSearchChange = (value: string) => {
     setSearchQuery(value);
     setCurrentPage(1);
   };
 
+  const handlePerPageChange = (value: number) => {
+    setArticlesPerPage(value);
+    setCurrentPage(1);
+  };
+
+  const handlePageChange = (page: number) => {
+    const totalPages = Math.max(1, Math.ceil(filteredArticles.length / articlesPerPage));
+    if (page < 1 || page > totalPages) return;
+    setCurrentPage(page);
+    articlesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const handleResetFilter = () => {
+    setSearchQuery("");
+    setSelectedCabang("Semua Cabang");
+    setSelectedCategories([]);
+    setCurrentPage(1);
+  };
+
+  // Filter Articles
   const filteredArticles = mockArticles.filter((article) => {
     const matchCabang =
       selectedCabang === "Semua Cabang" || article.cabang === selectedCabang;
 
+    // Match Category - Support both array and string (backward compatibility)
     const matchCategory =
       selectedCategories.length === 0 ||
-      selectedCategories.includes(article.category);
+      article.category.some(cat => selectedCategories.includes(cat));
 
+    // Match Search - Search in title, summary, categories, and cabang
     const matchSearch =
       searchQuery === "" ||
       article.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       article.summary.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      article.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      article.category.some(cat => cat.toLowerCase().includes(searchQuery.toLowerCase())) ||
       article.cabang.toLowerCase().includes(searchQuery.toLowerCase());
 
     return matchCabang && matchCategory && matchSearch;
   });
 
+  // Pagination
   const totalItems = filteredArticles.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE));
+  const totalPages = Math.max(1, Math.ceil(totalItems / articlesPerPage));
   const safePage = Math.min(currentPage, totalPages);
-  const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
+  const startIndex = (safePage - 1) * articlesPerPage;
   const paginatedArticles = filteredArticles.slice(
     startIndex,
-    startIndex + ITEMS_PER_PAGE
+    startIndex + articlesPerPage
   );
 
   const topArticles = mockArticles.slice(0, 5);
-
-  const handlePageChange = (page: number) => {
-    if (page < 1 || page > totalPages) return;
-    setCurrentPage(page);
-    articlesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
 
   return (
     <main className="max-w-7xl mx-auto px-4 py-20">
@@ -101,210 +136,54 @@ export function Home() {
         </div>
       </section>
 
-      {/* SECTION 2: FILTER + WEATHER + SEARCH + LIST ARTIKEL */}
+      {/* SECTION 2: ARTIKEL TERBARU */}
       <section ref={articlesRef} id="articles" className="mb-24">
-        <div className="mb-10">
-          <h2 className="text-4xl font-bold mb-2">ARTIKEL TERBARU</h2>
-          <p className="text-xl">Filter dan cari artikel berdasarkan preferensi Anda</p>
+        {/* Title - Centered */}
+        <div className="text-center mb-10">
+          <h2 className="text-4xl font-bold mb-4">ARTIKEL TERBARU</h2>
+          <div className="w-24 h-1 mx-auto mb-4 bg-gray-300" />
+          <p className="text-xl text-gray-600">Filter dan cari artikel berdasarkan preferensi Anda</p>
         </div>
 
-        {/* FILTER WRAPPER */}
-        <div className="mb-8 p-6 border rounded-lg bg-gray-50 space-y-6">
-          <div>
-            <h3 className="font-bold text-lg mb-3">Filter Cabang:</h3>
-            <div className="flex flex-wrap gap-4">
-              <label className="flex items-center gap-2 cursor-pointer hover:bg-gray-100 px-3 py-2 rounded-lg transition-all">
-                <input
-                  type="radio"
-                  name="cabang"
-                  className="w-4 h-4 cursor-pointer"
-                  checked={selectedCabang === "Semua Cabang"}
-                  onChange={() => handleCabangChange("Semua Cabang")}
-                />
-                <span className="font-medium">Semua Cabang</span>
-              </label>
+        {/* COMBINED SECTION: WEATHER + FILTER + SEARCH + ARTICLES */}
+        <div className="rounded-2xl overflow-hidden shadow-lg border-2 border-gray-200">
+          {/* Weather Banner - Auto-slide berdasarkan selectedCabang */}
+          <WeatherBanner 
+            weatherData={weatherData} 
+            selectedCabang={selectedCabang} 
+          />
 
-              {cabangList.map((cabang) => (
-                <label
-                  key={cabang}
-                  className="flex items-center gap-2 cursor-pointer hover:bg-gray-100 px-3 py-2 rounded-lg transition-all"
-                >
-                  <input
-                    type="radio"
-                    name="cabang"
-                    className="w-4 h-4 cursor-pointer"
-                    checked={selectedCabang === cabang}
-                    onChange={() => handleCabangChange(cabang)}
-                  />
-                  <span className="font-medium">{cabang}</span>
-                </label>
-              ))}
-            </div>
-          </div>
+          {/* Filter Section */}
+          <FilterSection
+            selectedCabang={selectedCabang}
+            selectedCategories={selectedCategories}
+            articlesPerPage={articlesPerPage}
+            perPageOptions={perPageOptions}
+            onCabangChange={handleCabangChange}
+            onCategoryToggle={handleCategoryToggle}
+            onCategoryReset={handleCategoryReset}
+            onPerPageChange={handlePerPageChange}
+          />
 
-          <div className="h-px bg-gray-200" />
+          {/* Search Section */}
+          <SearchSection 
+            searchQuery={searchQuery} 
+            onSearchChange={handleSearchChange}
+          />
 
-          <div>
-            <h3 className="font-bold text-lg mb-3">Filter Kategori:</h3>
-            <div className="flex flex-wrap gap-4">
-              {categories.map((category) => (
-                <label
-                  key={category}
-                  className="flex items-center gap-2 cursor-pointer hover:bg-gray-100 px-3 py-2 rounded-lg transition-all"
-                >
-                  <input
-                    type="checkbox"
-                    className="w-4 h-4 cursor-pointer"
-                    checked={selectedCategories.includes(category)}
-                    onChange={() => handleCategoryToggle(category)}
-                  />
-                  <span className="font-medium">{category}</span>
-                </label>
-              ))}
-            </div>
-
-            {selectedCategories.length > 0 && (
-              <button
-                onClick={() => {
-                  setSelectedCategories([]);
-                  setCurrentPage(1);
-                }}
-                className="mt-3 px-3 py-1.5 text-xs font-medium border rounded-lg hover:bg-gray-200 transition-all"
-              >
-                Reset Filter Kategori
-              </button>
-            )}
-          </div>
+          {/* Articles Results */}
+          <ArticleResults
+            paginatedArticles={paginatedArticles}
+            totalItems={totalItems}
+            searchQuery={searchQuery}
+            selectedCabang={selectedCabang}
+            selectedCategories={selectedCategories}
+            currentPage={safePage}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+            onResetFilter={handleResetFilter}
+          />
         </div>
-
-        {/* WEATHER WIDGET - TAMPIL SESUAI CABANG */}
-        <WeatherWidget cityName={selectedCabang} />
-
-        {/* SEARCH BAR */}
-        <div className="mb-8">
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="Cari artikel berdasarkan judul, kategori, atau cabang..."
-              value={searchQuery}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              className="w-full px-6 py-4 pr-12 border-2 rounded-xl text-lg focus:border-black focus:outline-none transition-all"
-            />
-            <div className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-6 w-6"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                />
-              </svg>
-            </div>
-          </div>
-          {searchQuery && (
-            <div className="mt-3 flex items-center gap-2">
-              <p className="text-sm text-gray-600">
-                Mencari: <span className="font-semibold">"{searchQuery}"</span>
-              </p>
-              <button
-                onClick={() => handleSearchChange("")}
-                className="text-sm text-blue-600 hover:underline font-medium"
-              >
-                Clear
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* INFO HASIL FILTER */}
-        <div className="mb-6">
-          <p className="text-lg font-semibold">
-            Menampilkan {paginatedArticles.length} dari {totalItems} artikel
-            {searchQuery && ` | Pencarian: "${searchQuery}"`}
-            {selectedCabang !== "Semua Cabang" && ` | Cabang: ${selectedCabang}`}
-            {selectedCategories.length > 0 &&
-              ` | Kategori: ${selectedCategories.join(", ")}`}
-          </p>
-        </div>
-
-        {/* GRID ARTIKEL */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-10">
-          {paginatedArticles.length > 0 ? (
-            paginatedArticles.map((article) => (
-              <ArticleCard key={article.id} article={article} />
-            ))
-          ) : (
-            <div className="col-span-3 text-center py-20">
-              <p className="text-xl font-semibold text-gray-500 mb-2">
-                Tidak ada artikel yang sesuai dengan pencarian dan filter
-              </p>
-              <button
-                onClick={() => {
-                  setSearchQuery("");
-                  setSelectedCabang("Semua Cabang");
-                  setSelectedCategories([]);
-                  setCurrentPage(1);
-                }}
-                className="mt-4 px-4 py-2 border rounded-lg hover:bg-gray-100 transition-all"
-              >
-                Reset Semua Filter
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* PAGINATION */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-center gap-3">
-            <button
-              onClick={() => handlePageChange(safePage - 1)}
-              disabled={safePage === 1}
-              className="px-4 py-2 border rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-100 transition-all"
-            >
-              Prev
-            </button>
-
-            <div className="flex items-center gap-2">
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                <button
-                  key={page}
-                  onClick={() => handlePageChange(page)}
-                  className={`px-4 py-2 border rounded-lg text-sm transition-all ${
-                    page === safePage
-                      ? "bg-black text-white font-bold border-black"
-                      : "hover:bg-gray-100"
-                  }`}
-                >
-                  {page}
-                </button>
-              ))}
-            </div>
-
-            <button
-              onClick={() => handlePageChange(safePage + 1)}
-              disabled={safePage === totalPages}
-              className="px-4 py-2 border rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-100 transition-all"
-            >
-              Next
-            </button>
-          </div>
-        )}
-      </section>
-
-      {/* SECTION 3: WEATHER DASHBOARD - SEMUA CABANG */}
-      <section className="mb-24">
-        <div className="mb-10">
-          <h2 className="text-4xl font-bold mb-2">PRAKIRAAN CUACA</h2>
-          <p className="text-xl">Informasi cuaca terkini di seluruh cabang</p>
-        </div>
-
-        <WeatherDashboard />
       </section>
 
       <ScrollToTopButton />

@@ -16,6 +16,7 @@ export default defineConfig({
         target: 'https://api.bmkg.go.id',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/bmkg/, '/publik'),
+        timeout: 10000,
       },
     },
   },

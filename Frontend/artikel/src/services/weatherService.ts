@@ -90,16 +90,22 @@ export async function getWeatherByCity(cityName: string): Promise<WeatherData | 
     }
 
     try {
-      // Coba fetch dari API melalui proxy
+      // Coba fetch dari API melalui proxy dengan timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
+      
       const response = await fetch(
         `/api/bmkg/prakiraan-cuaca?adm4=${kodeWilayah}`,
         { 
           method: 'GET',
           headers: {
             'Accept': 'application/json'
-          }
+          },
+          signal: controller.signal
         }
       );
+      
+      clearTimeout(timeoutId);
 
       if (response.ok) {
         const data = await response.json();

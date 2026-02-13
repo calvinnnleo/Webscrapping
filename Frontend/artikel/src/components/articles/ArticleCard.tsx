@@ -7,26 +7,24 @@ interface Props {
 
 export function ArticleCard({ article }: Props) {
   return (
-    <Link to={`/article/${article.slug}`} className="group h-full">
-      <div className="h-full p-6 border rounded-2xl hover:shadow-xl hover:-translate-y-2 transition-all bg-white flex flex-col">
-        
-        {/* CABANG - Fixed height */}
-        <div className="mb-3">
-          <span className="px-3 py-1 text-xs font-semibold rounded-full border inline-block">
-            {article.cabang}
-          </span>
-        </div>
+    <Link to={`/article/${article.slug}`} className="group h-full block">
+      <div className="h-full p-6 border rounded-2xl hover:shadow-xl hover:-translate-y-2 transition-all bg-white flex flex-col relative">
         
         {/* JUDUL - Fixed 2 lines */}
         <h3 className="font-bold text-lg mb-3 line-clamp-2 min-h-[56px] group-hover:text-blue-600 transition-colors">
           {article.title}
         </h3>
         
-        {/* CATEGORY - Fixed height */}
-        <div className="mb-3">
-          <span className="px-3 py-1 text-xs font-semibold rounded-full border inline-block">
-            {article.category}
-          </span>
+        {/* MULTIPLE CATEGORIES - Fixed height with flex wrap */}
+        <div className="mb-3 flex flex-wrap gap-2 min-h-[28px]">
+          {article.category.map((cat, index) => (
+            <span 
+              key={`${article.id}-category-${index}`}
+              className="px-3 py-1 text-xs font-semibold rounded-full border inline-block hover:bg-gray-50 transition-colors"
+            >
+              {cat}
+            </span>
+          ))}
         </div>
         
         {/* SUMMARY - Fixed 2 lines, grows to push footer down */}
@@ -39,6 +37,13 @@ export function ArticleCard({ article }: Props) {
           <time>{new Date(article.publishedAt).toLocaleDateString("id-ID")}</time>
           <span>•</span>
           <span>5 min baca</span>
+        </div>
+
+        {/* BADGE CABANG - Bottom Right (Inside Card) */}
+        <div className="absolute bottom-4 right-4">
+          <span className="px-3 py-1 text-xs font-semibold rounded-full border inline-block bg-white shadow-md">
+            {article.cabang}
+          </span>
         </div>
       </div>
     </Link>
