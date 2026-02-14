@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { getWeatherByCity, getCurrentWeather, getWeatherIcon } from '@/services/weatherService';
-import type { WeatherData } from '@/types/Weather';
+import type { WeatherData, BranchWeather } from '@/types/Weather';
 
 interface WeatherWidgetProps {
   cityName: string;
 }
 
 export function WeatherWidget({ cityName }: WeatherWidgetProps) {
-  const [weatherData, setWeatherData] = useState<WeatherData | null>(null);
+  const [weatherData, setWeatherData] = useState<WeatherData | BranchWeather | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 

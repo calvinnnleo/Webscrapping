@@ -71,7 +71,10 @@ async def get_weather_for_branch(branch_id: str):
             city=weather.city,
             temperature=weather.temperature,
             humidity=weather.humidity,
+            weather_code=weather.weather_code,
             weather_desc=weather.weather_desc,
+            wind_speed=weather.wind_speed,
+            wind_direction=weather.wind_direction,
             forecast_date=weather.forecast_date,
             scraped_at=weather.scraped_at,
         )
@@ -112,7 +115,10 @@ async def get_all_weather():
                 city=w.city,
                 temperature=w.temperature,
                 humidity=w.humidity,
+                weather_code=w.weather_code,
                 weather_desc=w.weather_desc,
+                wind_speed=w.wind_speed,
+                wind_direction=w.wind_direction,
                 forecast_date=w.forecast_date,
                 scraped_at=w.scraped_at,
             )

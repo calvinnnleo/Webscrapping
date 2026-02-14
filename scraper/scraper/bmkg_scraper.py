@@ -29,6 +29,7 @@ class WeatherData:
     city: str
     temperature: Optional[float] = None
     humidity: Optional[float] = None
+    weather_code: Optional[int] = None
     weather_desc: Optional[str] = None
     weather_desc_en: Optional[str] = None
     wind_speed: Optional[float] = None
@@ -208,6 +209,7 @@ class BMKGScraper:
                 city=config["city_name"],
                 temperature=closest_forecast.get("t"),
                 humidity=closest_forecast.get("hu"),
+                weather_code=closest_forecast.get("weather"),
                 weather_desc=closest_forecast.get("weather_desc"),
                 weather_desc_en=closest_forecast.get("weather_desc_en"),
                 wind_speed=closest_forecast.get("ws"),

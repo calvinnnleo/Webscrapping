@@ -1,157 +1,85 @@
-import type { WeatherData } from "@/types/Weather";
+import type { BranchWeather, WeatherData } from "@/types/Weather";
 
-// Mapping nama cabang ke kode wilayah BMKG
+// Mapping nama cabang ke kode wilayah BMKG (kept for reference, but not used for fetching anymore)
 export const CITY_CODES: { [key: string]: string } = {
-  "Balikpapan": "6472010009", // Kode Balikpapan Tengah
-  "Makassar": "7371010001", // Kode Makassar
-  "Medan": "1275011001", // Kode Medan Kota
+  "Balikpapan": "6472010009",
+  "Makassar": "7371010001",
+  "Medan": "1275011001",
 };
 
-// Mock data untuk fallback ketika API tidak tersedia
-const MOCK_WEATHER: { [key: string]: WeatherData } = {
-  "Balikpapan": {
-    lokasi: {
-      provinsi: "Kalimantan Timur",
-      kota: "Balikpapan",
-      kecamatan: "Balikpapan Tengah",
-      desa: "-",
-      lat: -1.2704,
-      lon: 116.8333,
-    },
-    data: [
-      {
-        cuaca: [[
-          { datetime: new Date().toISOString(), value: 1, text: "Cerah Berawan" },
-        ]],
-        t: [[
-          { datetime: new Date().toISOString(), value: 31, text: "31" },
-        ]],
-        hu: [[
-          { datetime: new Date().toISOString(), value: 75, text: "75" },
-        ]],
-      },
-    ],
-  },
-  "Makassar": {
-    lokasi: {
-      provinsi: "Sulawesi Selatan",
-      kota: "Makassar",
-      kecamatan: "Makassar",
-      desa: "-",
-      lat: -8.6705,
-      lon: 115.2126,
-    },
-    data: [
-      {
-        cuaca: [[
-          { datetime: new Date().toISOString(), value: 61, text: "Hujan Sedang" },
-        ]],
-        t: [[
-          { datetime: new Date().toISOString(), value: 28, text: "28" },
-        ]],
-        hu: [[
-          { datetime: new Date().toISOString(), value: 85, text: "85" },
-        ]],
-      },
-    ],
-  },
-  "Medan": {
-    lokasi: {
-      provinsi: "Sumatera Utara",
-      kota: "Medan",
-      kecamatan: "Medan Kota",
-      desa: "-",
-      lat: 3.1412,
-      lon: 98.6722,
-    },
-    data: [
-      {
-        cuaca: [[
-          { datetime: new Date().toISOString(), value: 60, text: "Hujan Ringan" },
-        ]],
-        t: [[
-          { datetime: new Date().toISOString(), value: 26, text: "26" },
-        ]],
-        hu: [[
-          { datetime: new Date().toISOString(), value: 80, text: "80" },
-        ]],
-      },
-    ],
-  },
-};
+// Start using Backend API
+const BASE_API = "/api/weather";
 
-export async function getWeatherByCity(cityName: string): Promise<WeatherData | null> {
+export async function getWeatherByCity(cityName: string): Promise<BranchWeather | null> {
   try {
-    const kodeWilayah = CITY_CODES[cityName];
-    
-    if (!kodeWilayah) {
-      console.error(`Kode wilayah tidak ditemukan untuk: ${cityName}`);
-      return MOCK_WEATHER[cityName] || null;
+    // City name mapping to branch_id
+    const branchMap: Record<string, string> = {
+      "Balikpapan": "balikpapan",
+      "Makassar": "makassar",
+      "Medan": "medan"
+    };
+
+    const branchId = branchMap[cityName];
+    if (!branchId) {
+      console.error(`Unknown city for backend: ${cityName}`);
+      return null;
     }
 
-    try {
-      // Coba fetch dari API melalui proxy dengan timeout
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
-      
-      const response = await fetch(
-        `/api/bmkg/prakiraan-cuaca?adm4=${kodeWilayah}`,
-        { 
-          method: 'GET',
-          headers: {
-            'Accept': 'application/json'
-          },
-          signal: controller.signal
-        }
-      );
-      
-      clearTimeout(timeoutId);
-
-      if (response.ok) {
-        const data = await response.json();
-        
-        // Validasi struktur data
-        if (data && data.data && Array.isArray(data.data) && data.data.length > 0) {
-          console.log("Weather data fetched successfully for:", cityName);
-          return data;
-        }
-      }
-    } catch (fetchError) {
-      console.warn(`Failed to fetch from API for ${cityName}, using mock data:`, fetchError);
+    const resp = await fetch(`${BASE_API}/${branchId}`);
+    if (!resp.ok) {
+      console.warn(`Backend weather fetch failed for ${branchId}: ${resp.status}`);
+      return null;
     }
 
-    // Fallback ke mock data
-    console.log(`Using mock data for: ${cityName}`);
-    return MOCK_WEATHER[cityName] || null;
+    const data: BranchWeather = await resp.json();
+
+    // Enrich with city name if missing or normalize
+    return {
+      ...data,
+      city: cityName // Ensure consistent casing for UI
+    };
   } catch (error) {
     console.error("Error fetching weather data:", error);
-    return MOCK_WEATHER[cityName] || null;
+    return null;
   }
 }
 
-// Helper function untuk mendapatkan cuaca terkini (jam sekarang)
-export function getCurrentWeather(weatherData: WeatherData) {
-  if (!weatherData || !weatherData.data || weatherData.data.length === 0) {
-    console.warn("No weather data available");
-    return null;
+// Helper function to adapt Backend response to UI format
+// Now accepts BranchWeather (from backend) OR WeatherData (legacy structure, though we try to avoid it)
+export function getCurrentWeather(data: BranchWeather | WeatherData | null) {
+  if (!data) return null;
+
+  // Check if it's the new Backend response
+  if ('weather_desc' in data) {
+    const bw = data as BranchWeather;
+    return {
+      weather: bw.weather_desc || "Tidak tersedia",
+      weatherCode: bw.weather_code || 0,
+      temperature: bw.temperature || 0,
+      humidity: bw.humidity || 0,
+      datetime: bw.scraped_at || new Date().toISOString(),
+      location: {
+        provinsi: "", // Backend might not send this, generic placement
+        kota: bw.city,
+        kecamatan: "",
+        desa: "",
+        lat: 0,
+        lon: 0,
+      },
+    };
   }
 
-  try {
-    const currentData = weatherData.data[0];
+  // Legacy path (if data comes from BMKG structure directly)
+  const legacy = data as WeatherData;
+  if (!legacy.data || legacy.data.length === 0) return null;
 
-    // Ambil data cuaca hari ini (indeks pertama)
+  try {
+    const currentData = legacy.data[0];
     const todayWeather = currentData?.cuaca?.[0]?.[0];
     const todayTemp = currentData?.t?.[0]?.[0];
     const todayHumidity = currentData?.hu?.[0]?.[0];
 
-    if (!todayWeather || !todayTemp) {
-      console.warn("Weather or temperature data not found", {
-        weather: todayWeather,
-        temp: todayTemp,
-        humidity: todayHumidity
-      });
-      return null;
-    }
+    if (!todayWeather || !todayTemp) return null;
 
     return {
       weather: todayWeather?.text || "Tidak tersedia",
@@ -160,16 +88,16 @@ export function getCurrentWeather(weatherData: WeatherData) {
       humidity: todayHumidity?.value || 0,
       datetime: todayWeather?.datetime || new Date().toISOString(),
       location: {
-        provinsi: weatherData.lokasi?.provinsi || "",
-        kota: weatherData.lokasi?.kota || "",
-        kecamatan: weatherData.lokasi?.kecamatan || "",
-        desa: weatherData.lokasi?.desa || "",
-        lat: weatherData.lokasi?.lat || 0,
-        lon: weatherData.lokasi?.lon || 0,
+        provinsi: legacy.lokasi?.provinsi || "",
+        kota: legacy.lokasi?.kota || "",
+        kecamatan: legacy.lokasi?.kecamatan || "",
+        desa: legacy.lokasi?.desa || "",
+        lat: legacy.lokasi?.lat || 0,
+        lon: legacy.lokasi?.lon || 0,
       },
     };
   } catch (error) {
-    console.error("Error parsing weather data:", error);
+    console.error("Error parsing legacy weather data:", error);
     return null;
   }
 }

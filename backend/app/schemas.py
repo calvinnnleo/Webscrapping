@@ -147,7 +147,10 @@ class WeatherResponse(BaseModel):
     city: str
     temperature: Optional[float] = None
     humidity: Optional[float] = None
+    weather_code: Optional[int] = None
     weather_desc: Optional[str] = None
+    wind_speed: Optional[float] = None
+    wind_direction: Optional[str] = None
     forecast_date: Optional[datetime] = None
     scraped_at: datetime
 
