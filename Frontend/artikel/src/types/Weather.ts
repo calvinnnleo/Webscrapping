@@ -1,3 +1,8 @@
+/**
+ * Weather — type definitions for weather data structures.
+ */
+
+/** Legacy BMKG API response shape (kept for backward compatibility) */
 export interface WeatherData {
   lokasi: {
     provinsi: string;
@@ -8,29 +13,13 @@ export interface WeatherData {
     lon: number;
   };
   data: Array<{
-    cuaca: Array<Array<{
-      datetime: string;
-      value: number; // weather code
-      text: string;
-    }>>;
-    t: Array<Array<{
-      datetime: string;
-      value: number; // temperature
-      text: string;
-    }>>;
-    hu: Array<Array<{
-      datetime: string;
-      value: number; // humidity
-      text: string;
-    }>>;
+    cuaca: Array<Array<{ datetime: string; value: number; text: string }>>;
+    t: Array<Array<{ datetime: string; value: number; text: string }>>;
+    hu: Array<Array<{ datetime: string; value: number; text: string }>>;
   }>;
 }
 
-export interface CityWeatherMapping {
-  [key: string]: string;
-}
-
-// New type from our backend
+/** New backend (FastAPI) weather response shape */
 export interface BranchWeather {
   branch_id: string;
   city: string;
@@ -42,7 +31,39 @@ export interface BranchWeather {
   wind_direction: string | null;
   forecast_date: string | null;
   scraped_at: string;
-
-  // Computed fields for UI convenience
-  weather?: string; // mapped from weather_desc or text
 }
+
+/** Normalised, UI-ready weather record used by WeatherWidget and WeatherDashboard */
+export interface NormalisedWeather {
+  weather: string;
+  weatherCode: number;
+  temperature: number;
+  humidity: number;
+  datetime: string;
+  location: {
+    provinsi: string;
+    kota: string;
+    kecamatan: string;
+    desa: string;
+    lat: number;
+    lon: number;
+  };
+}
+
+/** Per-city state managed inside WeatherDashboard */
+export interface CityWeather {
+  city: string;
+  weather: string;
+  weatherCode: number;
+  temperature: number;
+  humidity: number;
+  location: {
+    provinsi: string;
+    kota: string;
+  };
+  loading: boolean;
+  error: boolean;
+}
+
+/** Legacy alias – kept so existing imports don't break */
+export type CityWeatherMapping = Record<string, string>;

@@ -16,6 +16,9 @@ sys.path.insert(0, str(SCRAPER_DIR))
 sys.path.insert(0, str(BACKEND_DIR))
 
 # Set default env vars
+from dotenv import load_dotenv
+load_dotenv(BACKEND_DIR / ".env")
+
 if not os.getenv("DATABASE_URL"):
     print("ERROR: DATABASE_URL not set!")
     print("Copy backend/.env.example to backend/.env and fill in values.")

@@ -3,7 +3,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Home } from "@/pages/Home";
 import { ArticleDetail } from "@/pages/ArticleDetail";
 import { Analytics } from "@/pages/Analytics";
-// import { NotFound } from "@/pages/NotFound"; 
+import { NotFound } from "@/pages/NotFound";
 
 function App() {
   return (
@@ -14,7 +14,7 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/article/:slug" element={<ArticleDetail />} />
           <Route path="/analytics" element={<Analytics />} />
-          {/* <Route path="*" element={<NotFound />} /> */}
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </div>
     </BrowserRouter>
@@ -22,3 +22,4 @@ function App() {
 }
 
 export default App;
+
