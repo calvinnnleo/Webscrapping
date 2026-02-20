@@ -1,0 +1,72 @@
+# =========================
+# Core backend (FastAPI)
+# =========================
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+pydantic>=2.6.0
+pydantic-settings>=2.2.0
+python-dotenv>=1.0.1
+
+# =========================
+# Scraping (static)
+# =========================
+requests>=2.31.0
+beautifulsoup4>=4.12.0
+lxml>=5.1.0
+PyYAML>=6.0.1
+
+# Optional but useful for better article extraction (highly recommended)
+readability-lxml>=0.8.1
+
+# =========================
+# Scraping (JS fallback)
+# Choose Playwright (recommended) OR Selenium
+# =========================
+playwright>=1.41.0
+# NOTE: after install, run: playwright install chromium
+
+# If you prefer Selenium instead of Playwright, uncomment:
+# selenium>=4.17.0
+# webdriver-manager>=4.0.1
+
+# =========================
+# Database (PostgreSQL)
+# =========================
+SQLAlchemy>=2.0.25
+psycopg2-binary>=2.9.9
+alembic>=1.13.1
+
+# =========================
+# Scheduling (3 hari sekali jam 23:00)
+# If you run inside FastAPI process, APScheduler is convenient.
+# If you run via cron, you can omit this.
+# =========================
+APScheduler>=3.10.4
+
+# =========================
+# RAM safety / system monitoring
+# =========================
+psutil>=5.9.8
+
+# =========================
+# HTTP utilities / robustness
+# =========================
+tenacity>=8.2.3
+
+# =========================
+# LLM API client helpers
+# =========================
+httpx>=0.26.0
+
+# Gemini (Google)
+google-generativeai>=0.4.1
+
+# Retry logic for LLM calls
+tenacity>=8.2.3
+
+# Env file loading
+python-dotenv>=1.0.1
+
+# If using Grok via OpenAI-compatible endpoint, you may use the OpenAI SDK.
+# Uncomment only if needed:
+# openai>=1.40.0
