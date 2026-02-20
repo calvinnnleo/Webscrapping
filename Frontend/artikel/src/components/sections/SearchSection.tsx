@@ -12,18 +12,30 @@ interface SearchSectionProps {
 
 export function SearchSection({ searchQuery, onSearchChange }: SearchSectionProps) {
   return (
-    <div className="bg-white px-6 md:px-10 py-5 md:py-7 border-b-2 border-gray-200">
+    <div 
+      className="bg-white px-6 md:px-10 py-5 md:py-7 border-b-2 border-gray-200" 
+      style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+    >
       <div className="relative">
         {/* Search Icon */}
         <div className="absolute left-4 md:left-5 top-1/2 -translate-y-1/2 text-gray-400">
           <SearchIcon />
         </div>
+        
+        {/* CSS injeksi paksa untuk placeholder karena menghindari global config */}
+        <style>{`
+          .search-input-jakarta::placeholder {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+          }
+        `}</style>
+
         <input
           type="text"
           placeholder="Cari artikel berdasarkan judul, kategori, atau cabang..."
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="w-full pl-12 md:pl-14 pr-4 md:pr-6 py-3 md:py-4 bg-gray-50 border-2 border-gray-200 rounded-xl text-sm md:text-base focus:outline-none focus:bg-white focus:border-black transition-all"
+          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+          className="search-input-jakarta w-full pl-12 md:pl-14 pr-4 md:pr-6 py-3 md:py-4 bg-gray-50 border-2 border-gray-200 rounded-xl text-sm md:text-base focus:outline-none focus:bg-white focus:border-black transition-all"
         />
       </div>
       
@@ -35,6 +47,7 @@ export function SearchSection({ searchQuery, onSearchChange }: SearchSectionProp
           <button
             onClick={() => onSearchChange("")}
             className="text-xs md:text-sm text-gray-700 hover:underline font-medium"
+            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
             Clear
           </button>

@@ -52,7 +52,10 @@ export function FilterSection({
   };
 
   return (
-    <div className="bg-gray-50 px-6 md:px-10 py-6 md:py-8 border-b-2 border-gray-200 space-y-6">
+    <div 
+      className="bg-gray-50 px-6 md:px-10 py-6 md:py-8 border-b-2 border-gray-200 space-y-6"
+      style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+    >
       {/* FILTER CABANG - RADIO BUTTON dengan SEARCH & ICON X */}
       <div>
         <h3 className="font-bold text-lg mb-3 text-gray-900">Filter Cabang:</h3>

@@ -59,7 +59,7 @@ function DiagonalTop5({ onScrollToArticles }: { onScrollToArticles: () => void }
           transform: scale(1.2);
         }
         .diag-title {
-          font-family: 'Montserrat', sans-serif;
+          font-family: 'Plus Jakarta Sans', sans-serif;
           font-size: 1rem;
           font-weight: 600;
           color: #1a1f1a;
@@ -119,14 +119,14 @@ function DiagonalTop5({ onScrollToArticles }: { onScrollToArticles: () => void }
         <div className="mb-12 text-center">
           <div
             className="inline-flex items-center gap-2 bg-[#3A9542] text-white text-xs font-bold tracking-widest uppercase px-4 py-1 rounded mb-5"
-            style={{ fontFamily: "'Montserrat', sans-serif" }}
+            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
             Berita Relevan
           </div>
           <h1
             className="font-black uppercase leading-none mb-4"
             style={{
-              fontFamily: "'DM Sans', sans-serif",
+              fontFamily: "'Plus Jakarta Sans', sans-serif",
               fontSize: "clamp(4rem, 10vw, 9rem)",
               letterSpacing: "-3px",
               color: "#1a1f1a",
@@ -139,7 +139,7 @@ function DiagonalTop5({ onScrollToArticles }: { onScrollToArticles: () => void }
             style={{
               color: "#000000",
               fontWeight: 300,
-              fontFamily: "'Montserrat', sans-serif",
+              fontFamily: "'Plus Jakarta Sans', sans-serif",
             }}
           >
             Artikel Paling Relevan Minggu Ini
@@ -147,58 +147,58 @@ function DiagonalTop5({ onScrollToArticles }: { onScrollToArticles: () => void }
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-0">
-  {topArticles.map((article, index) => (
-    <Link
-      key={article.id}
-      to={`/article/${article.slug}`}
-      className="group h-full block diag-item relative px-7 py-14 border-r border-black/10 last:border-r-0 cursor-pointer text-center"
-      style={{
-        background: "linear-gradient(135deg, rgba(0,0,0,0.03) 0%, rgba(0,0,0,0.06) 100%)",
-      }}
-    >
-      {/* 1. Angka tetap di atas */}
-      <div className="diag-number mb-7">
-        {String(index + 1).padStart(2, "0")}
-      </div>
-
-      {/* 2. Judul sebagai fokus utama */}
-      <h3 className="diag-title mb-6">{article.title}</h3>
-
-      {/* 3. Container Bawah (Lokasi & Kategori) */}
-      <div className="flex flex-col items-center gap-3">
-        
-        {/* Lokasi dengan Icon */}
-        <div className="flex items-center gap-1.5">
-          <svg className="w-3 h-3 text-[#3A9542]" fill="currentColor" viewBox="0 0 20 20">
-            <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-          </svg>
-          <p className="diag-location text-[11px] font-bold tracking-widest text-gray-500">
-            {article.cabang}
-          </p>
-        </div>
-
-        {/* Kategori di paling bawah */}
-        <div className="flex flex-wrap justify-center gap-1">
-          {article.category.slice(0, 2).map((cat, idx) => (
-            <span
-              key={idx}
-              className="px-2 py-0.5 text-[9px] font-bold uppercase border   text-white rounded-sm bg-green-800"
+          {topArticles.map((article, index) => (
+            <Link
+              key={article.id}
+              to={`/article/${article.slug}`}
+              className="group h-full block diag-item relative px-7 py-14 border-r border-black/10 last:border-r-0 cursor-pointer text-center"
+              style={{
+                background: "linear-gradient(135deg, rgba(0,0,0,0.03) 0%, rgba(0,0,0,0.06) 100%)",
+              }}
             >
-              {cat}
-            </span>
+              {/* 1. Angka tetap di atas */}
+              <div className="diag-number mb-7">
+                {String(index + 1).padStart(2, "0")}
+              </div>
+
+              {/* 2. Judul sebagai fokus utama */}
+              <h3 className="diag-title mb-6">{article.title}</h3>
+
+              {/* 3. Container Bawah (Lokasi & Kategori) */}
+              <div className="flex flex-col items-center gap-3">
+                
+                {/* Lokasi dengan Icon */}
+                <div className="flex items-center gap-1.5">
+                  <svg className="w-3 h-3 text-[#3A9542]" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
+                  </svg>
+                  <p className="diag-location text-[10px] font-bold tracking-widest text-gray-500" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                    {article.cabang}
+                  </p>
+                </div>
+
+                {/* Kategori di paling bawah */}
+                <div className="flex flex-wrap justify-center gap-1" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                  {article.category.slice(0, 2).map((cat, idx) => (
+                    <span
+                      key={idx}
+                      className="px-2 py-0.5 text-[8px] font-bold uppercase border text-white rounded-sm bg-green-800"
+                    >
+                      {cat}
+                    </span>
+                  ))}
+                </div>
+
+              </div>
+            </Link>
           ))}
         </div>
-
-      </div>
-    </Link>
-  ))}
-</div>
 
         <div className="mt-14 flex items-center justify-center">
           <button
             onClick={onScrollToArticles}
             className="diag-cta-btn inline-flex items-center gap-2.5 border-2 border-[#3A9542] text-[#3A9542] font-bold text-xs tracking-widest uppercase px-6 py-2.5 bg-transparent cursor-pointer"
-            style={{ fontFamily: "'Montserrat', sans-serif" }}
+            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
             Lihat Semua Artikel
             <span>↓</span>
@@ -326,10 +326,11 @@ export function Home() {
             <span className="inline-block bg-[#3A9542] text-white text-xs font-bold tracking-widest uppercase px-3.5 py-1 rounded mb-3.5">
               Konten Terbaru
             </span>
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-[#1a1f1a] mb-3 tracking-tight">
-              Artikel Terbaru
-            </h2>
-            <p className="text-base text-[#6b7c6b] max-w-2xl mx-auto leading-relaxed">
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-[#1a1f1a] mb-3 tracking-tight"
+              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+            Artikel Terbaru
+          </h2>
+            <p className="text-base text-[#6b7c6b] max-w-2xl mx-auto leading-relaxed" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
               Jelajahi koleksi artikel terbaru kami. Gunakan filter untuk menemukan konten yang
               sesuai dengan kebutuhan Anda
             </p>
@@ -355,7 +356,7 @@ export function Home() {
                     d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z"/>
                 </svg>
                 <span className="text-sm font-bold text-[#1a1f1a]"
-                  style={{ fontFamily: "'Montserrat', sans-serif" }}>
+                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                   Filter & Pencarian
                 </span>
                 {activeFilterCount > 0 && (
@@ -369,7 +370,7 @@ export function Home() {
                 onClick={() => setIsFilterOpen((prev) => !prev)}
                 className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest px-3 sm:px-4 py-2 rounded-lg border transition-all duration-200"
                 style={{
-                  fontFamily: "'Montserrat', sans-serif",
+                  fontFamily: "'Plus Jakarta Sans', sans-serif",
                   borderColor: isFilterOpen ? "#3A9542" : "#d4e8d4",
                   color: isFilterOpen ? "#3A9542" : "#FFFFFF",
                   background: isFilterOpen ? "rgba(58,149,66,0.07)" : "#3A9542",

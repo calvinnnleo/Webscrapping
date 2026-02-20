@@ -50,7 +50,7 @@ export function TopArticleCard({ article, number }: Props) {
 
         {/* BADGE CABANG - Bottom Right (Inside Card) */}
         <div className="absolute bottom-4 right-4">
-          <span className="px-3 py-1 text-xs font-semibold rounded-full border inline-block bg-white shadow-md">
+          <span className="px-3 py-1 text-xs font-semibold rounded-full border inline-block bg-white shadow-md" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
             {article.cabang}
           </span>
         </div>
