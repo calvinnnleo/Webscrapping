@@ -32,6 +32,7 @@ BRANCH_CITY_MAP = {
 }
 
 
+
 @router.get("/{branch_id}", response_model=WeatherResponse)
 async def get_weather_for_branch(branch_id: str):
     """

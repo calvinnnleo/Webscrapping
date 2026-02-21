@@ -35,7 +35,11 @@ class SummaryTriggerResponse(BaseModel):
 # ==================== Helper ====================
 
 def _get_db_url() -> str:
-    return os.getenv("DATABASE_URL", "postgresql://postgres:cubecult@localhost:5432/webscrap")
+    url = os.getenv("DATABASE_URL")
+    if not url:
+        logger.error("DATABASE_URL not found in environment variables")
+        url = "postgresql://postgres:cubecult@localhost:5432/webscrap"
+    return url
 
 
 def _get_article_repo():

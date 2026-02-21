@@ -1,22 +1,21 @@
 /**
- * analyticsService.ts — Fetch real scraping/LLM data from the backend.
+ * Analytics Service — fetch real scraping/LLM data from the backend.
  *
- * Backend endpoints:
- *   GET /logs              → ScrapeLog[]
- *   GET /logs/errors       → ScrapeLog[]
- *   GET /logs/runs         → RunStats[]
- *   GET /logs/stats/summary→ overall summary
- *   GET /api/summaries/stats→ summary status counts
+ * Backend endpoints used:
+ *   GET /logs              → ScrapeLog[]          (activity log)
+ *   GET /logs/errors       → ScrapeLog[]          (error-only logs)
+ *   GET /logs/runs         → RunStats[]            (per-run statistics)
+ *   GET /logs/stats/summary→ overall summary obj   (total runs, completed, failed…)
+ *   GET /api/summaries/stats→ summary status counts (pending, done, failed)
  *   GET /branches          → branch list + article count
  */
 
 import type { ActivityLog, TokenUsage } from "@/types/analytics";
-import { displayBranch } from "@/constants/branches";
 
 const BASE = "/api";
 
 /* ------------------------------------------------------------------ */
-/*  Backend response types                                             */
+/*  Types matching backend response shapes                             */
 /* ------------------------------------------------------------------ */
 
 export interface BackendScrapeLog {
@@ -25,7 +24,7 @@ export interface BackendScrapeLog {
     source_id: string | null;
     branch_id: string | null;
     stage: string;
-    level: string; // INFO | WARNING | ERROR
+    level: string;       // INFO | WARNING | ERROR
     message: string;
     url: string | null;
     error_type: string | null;
@@ -47,7 +46,7 @@ export interface BackendRunStats {
     started_at: string;
     finished_at: string | null;
     duration_seconds: number | null;
-    status: string; // running | completed | failed
+    status: string;      // running | completed | failed
 }
 
 export interface LogsSummary {
@@ -65,24 +64,25 @@ export interface SummaryStats {
     total_articles: number;
 }
 
-/** Re-exported from branches.ts for convenience */
 export interface BranchInfo {
     id: string;
     name: string;
     article_count: number;
 }
 
-export interface DashboardStats {
-    totalArticles: number;
-    totalRuns: number;
-    completedRuns: number;
-    failedRuns: number;
-    successRate: number;
-    totalErrors: number;
-    summaryPending: number;
-    summaryDone: number;
-    summaryFailed: number;
-    articlesByBranch: { branch: string; count: number }[];
+/* ------------------------------------------------------------------ */
+/*  Branch name helper                                                 */
+/* ------------------------------------------------------------------ */
+
+const BRANCH_DISPLAY: Record<string, string> = {
+    balikpapan: "Balikpapan",
+    makassar: "Makassar",
+    medan: "Medan",
+};
+
+function branchDisplay(id: string | null): string {
+    if (!id) return "N/A";
+    return BRANCH_DISPLAY[id] || id;
 }
 
 /* ------------------------------------------------------------------ */
@@ -96,8 +96,7 @@ export async function fetchLogsSummary(): Promise<LogsSummary> {
 }
 
 export async function fetchSummaryStats(): Promise<SummaryStats> {
-    // Fixed: was /api/api/summaries/stats (double prefix bug)
-    const resp = await fetch(`${BASE}/summaries/stats`);
+    const resp = await fetch(`${BASE}/api/summaries/stats`);
     if (!resp.ok) throw new Error(`fetchSummaryStats: ${resp.status}`);
     return resp.json();
 }
@@ -109,13 +108,20 @@ export async function fetchBranches(): Promise<BranchInfo[]> {
     return (data.items || []) as BranchInfo[];
 }
 
+/**
+ * Fetch scrape logs and transform into ActivityLog[] for the existing table components.
+ */
 export async function fetchActivityLogs(limit = 200): Promise<ActivityLog[]> {
     const resp = await fetch(`${BASE}/logs?limit=${limit}`);
     if (!resp.ok) throw new Error(`fetchActivityLogs: ${resp.status}`);
     const logs: BackendScrapeLog[] = await resp.json();
-    return logs.map(mapScrapeLogToActivity);
+
+    return logs.map((log) => mapScrapeLogToActivity(log));
 }
 
+/**
+ * Fetch scrape run statistics.
+ */
 export async function fetchRunStats(limit = 50): Promise<BackendRunStats[]> {
     const resp = await fetch(`${BASE}/logs/runs?limit=${limit}`);
     if (!resp.ok) throw new Error(`fetchRunStats: ${resp.status}`);
@@ -127,6 +133,7 @@ export async function fetchRunStats(limit = 50): Promise<BackendRunStats[]> {
 /* ------------------------------------------------------------------ */
 
 function mapScrapeLogToActivity(log: BackendScrapeLog): ActivityLog {
+    // Map backend level → frontend status
     let status: ActivityLog["status"] = "success";
     if (log.level === "ERROR") status = "error";
     else if (log.level === "WARNING") status = "pending";
@@ -135,44 +142,60 @@ function mapScrapeLogToActivity(log: BackendScrapeLog): ActivityLog {
         id: `log-${log.id}`,
         timestamp: log.created_at,
         action: `[${log.stage}] ${log.message}`.slice(0, 80),
-        cabang: displayBranch(log.branch_id),
+        cabang: branchDisplay(log.branch_id),
         status,
-        tokensUsed: 0,
-        model: "N/A",
+        tokensUsed: 0,       // scrape logs don't track tokens
+        model: "N/A",        // scrape logs don't track model
     };
 }
 
 /**
- * Group run stats by date and convert into TokenUsage[] for charts.
+ * Convert run stats into TokenUsage entries suitable for the charts.
+ * Each run becomes one data point with tokens = articles_valid, requests = 1.
  */
 export function runStatsToTokenUsage(runs: BackendRunStats[]): TokenUsage[] {
+    // Group by date
     const byDate = new Map<string, TokenUsage>();
 
     for (const run of runs) {
-        const date = run.started_at.split("T")[0];
+        const date = run.started_at.split("T")[0]; // YYYY-MM-DD
         const existing = byDate.get(date);
         if (existing) {
             existing.tokens += run.articles_valid;
             existing.requests += 1;
-            existing.cost += (run.duration_seconds ?? 0) / 60;
+            existing.cost += (run.duration_seconds || 0) / 60; // cost = runtime in minutes
         } else {
             byDate.set(date, {
                 date,
                 tokens: run.articles_valid,
                 requests: 1,
-                cost: (run.duration_seconds ?? 0) / 60,
+                cost: (run.duration_seconds || 0) / 60,
             });
         }
     }
 
+    // Sort chronologically
     return Array.from(byDate.values()).sort(
         (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
     );
 }
 
 /**
- * Aggregate dashboard statistics from multiple backend endpoints.
+ * Build stat card data from backend responses.
  */
+export interface DashboardStats {
+    totalArticles: number;
+    totalRuns: number;
+    completedRuns: number;
+    failedRuns: number;
+    successRate: number;
+    totalErrors: number;
+    summaryPending: number;
+    summaryDone: number;
+    summaryFailed: number;
+    articlesByBranch: { branch: string; count: number }[];
+}
+
 export async function fetchDashboardStats(): Promise<DashboardStats> {
     const [logsSummary, summaryStats, branches] = await Promise.all([
         fetchLogsSummary().catch(() => null),
@@ -181,17 +204,17 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
     ]);
 
     return {
-        totalArticles: summaryStats?.total_articles ?? 0,
-        totalRuns: logsSummary?.total_runs ?? 0,
-        completedRuns: logsSummary?.completed_runs ?? 0,
-        failedRuns: logsSummary?.failed_runs ?? 0,
-        successRate: logsSummary?.success_rate ?? 0,
-        totalErrors: logsSummary?.total_errors ?? 0,
-        summaryPending: summaryStats?.summary_status?.pending ?? 0,
-        summaryDone: summaryStats?.summary_status?.done ?? 0,
-        summaryFailed: summaryStats?.summary_status?.failed ?? 0,
+        totalArticles: summaryStats?.total_articles || 0,
+        totalRuns: logsSummary?.total_runs || 0,
+        completedRuns: logsSummary?.completed_runs || 0,
+        failedRuns: logsSummary?.failed_runs || 0,
+        successRate: logsSummary?.success_rate || 0,
+        totalErrors: logsSummary?.total_errors || 0,
+        summaryPending: summaryStats?.summary_status?.pending || 0,
+        summaryDone: summaryStats?.summary_status?.done || 0,
+        summaryFailed: summaryStats?.summary_status?.failed || 0,
         articlesByBranch: branches.map((b) => ({
-            branch: displayBranch(b.id),
+            branch: branchDisplay(b.id),
             count: b.article_count,
         })),
     };

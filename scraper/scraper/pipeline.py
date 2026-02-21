@@ -188,6 +188,7 @@ class ScrapingPipeline:
 
         return run_metrics
 
+
     def run_source(
         self,
         source: SourceConfig | str,

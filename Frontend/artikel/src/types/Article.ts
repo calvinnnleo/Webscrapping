@@ -1,6 +1,3 @@
-/**
- * Frontend Article interface used by components
- */
 export interface Article {
   id: string;
   title: string;
@@ -53,9 +50,19 @@ export interface ArticleListResponse {
 }
 
 
-import { displayBranch } from "@/constants/branches";
+/**
+ * Branch mapping for display names
+ */
+const BRANCH_DISPLAY: Record<string, string> = {
+  balikpapan: "Balikpapan",
+  makassar: "Makassar",
+  medan: "Medan",
+};
 
-/** Generate a URL-safe slug from article title + id */
+
+/**
+ * Generate a URL‑safe slug from article title + id
+ */
 function makeSlug(title: string | null, id: number): string {
   if (!title) return `article-${id}`;
   return (
@@ -63,14 +70,17 @@ function makeSlug(title: string | null, id: number): string {
       .toLowerCase()
       .replace(/[^a-z0-9\s-]/g, "")
       .replace(/\s+/g, "-")
-      .slice(0, 60) +
-    `-${id}`
+      .slice(0, 60) + `-${id}`
   );
 }
 
-/** Convert a backend ApiArticle into the frontend Article shape. */
+
+/**
+ * Convert a backend ApiArticle into the frontend Article shape.
+ */
 export function mapApiArticle(api: ApiArticle): Article {
-  let summaryText = api.summary ?? "";
+  // Use summary if available, otherwise take first ~200 chars of content
+  let summaryText = api.summary || "";
   if (!summaryText && api.content_text) {
     summaryText =
       api.content_text.length > 200
@@ -80,17 +90,17 @@ export function mapApiArticle(api: ApiArticle): Article {
 
   return {
     id: String(api.id),
-    title: api.title ?? "(Tanpa judul)",
+    title: api.title || "(Tanpa judul)",
     slug: makeSlug(api.title, api.id),
     summary: summaryText,
-    category: api.tags && api.tags.length > 0 ? api.tags : ["General"],
-    cabang: displayBranch(api.branch_id),
-    publishedAt: api.published_at ?? api.scraped_at,
-    content: api.content_text ?? undefined,
-    author: api.author ?? undefined,
-    image: api.thumbnail_url ?? undefined,
+    category: api.tags && api.tags.length > 0 ? api.tags : ["General"],  // All tags as array
+    cabang: BRANCH_DISPLAY[api.branch_id] || api.branch_id,
+    publishedAt: api.published_at || api.scraped_at,
+    content: api.content_text || undefined,
+    author: api.author || undefined,
+    image: api.thumbnail_url || undefined,
     url: api.url,
     source_id: api.source_id,
-    tags: api.tags ?? [],
+    tags: api.tags || [],                    // All tags as array (includes categories)
   };
 }

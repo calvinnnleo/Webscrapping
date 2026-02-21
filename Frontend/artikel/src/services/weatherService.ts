@@ -1,58 +1,65 @@
-/**
- * weatherService.ts — Fetch weather data from the backend API.
- * Branch/city mappings are sourced from @/constants/branches.
- */
+import type { BranchWeather, WeatherData } from "@/types/Weather";
 
-import type { BranchWeather, WeatherData, NormalisedWeather } from "@/types/Weather";
-import { CITY_TO_BRANCH_ID } from "@/constants/branches";
+// Mapping nama cabang ke kode wilayah BMKG (kept for reference, but not used for fetching anymore)
+export const CITY_CODES: { [key: string]: string } = {
+  "Balikpapan": "6472010009",
+  "Makassar": "7371010001",
+  "Medan": "1275011001",
+};
 
+// Start using Backend API
 const BASE_API = "/api/weather";
 
-/** Fetch current weather for a display city name (e.g. "Balikpapan"). */
-export async function getWeatherByCity(
-  cityName: string
-): Promise<BranchWeather | null> {
-  const branchId = CITY_TO_BRANCH_ID[cityName];
-  if (!branchId) {
-    console.error(`Unknown city for backend mapping: ${cityName}`);
-    return null;
-  }
-
+export async function getWeatherByCity(cityName: string): Promise<BranchWeather | null> {
   try {
-    const resp = await fetch(`${BASE_API}/${branchId}`);
-    if (!resp.ok) {
-      console.warn(`Weather fetch failed for ${branchId}: ${resp.status}`);
+    // City name mapping to branch_id
+    const branchMap: Record<string, string> = {
+      "Balikpapan": "balikpapan",
+      "Makassar": "makassar",
+      "Medan": "medan"
+    };
+
+    const branchId = branchMap[cityName];
+    if (!branchId) {
+      console.error(`Unknown city for backend: ${cityName}`);
       return null;
     }
+
+    const resp = await fetch(`${BASE_API}/${branchId}`);
+    if (!resp.ok) {
+      console.warn(`Backend weather fetch failed for ${branchId}: ${resp.status}`);
+      return null;
+    }
+
     const data: BranchWeather = await resp.json();
-    // Ensure consistent casing for UI
-    return { ...data, city: cityName };
+
+    // Enrich with city name if missing or normalize
+    return {
+      ...data,
+      city: cityName // Ensure consistent casing for UI
+    };
   } catch (error) {
     console.error("Error fetching weather data:", error);
     return null;
   }
 }
 
-/**
- * Normalise a backend BranchWeather (or legacy WeatherData) into a
- * consistent NormalisedWeather shape for UI components.
- */
-export function getCurrentWeather(
-  data: BranchWeather | WeatherData | null
-): NormalisedWeather | null {
+// Helper function to adapt Backend response to UI format
+// Now accepts BranchWeather (from backend) OR WeatherData (legacy structure, though we try to avoid it)
+export function getCurrentWeather(data: BranchWeather | WeatherData | null) {
   if (!data) return null;
 
-  // New backend response
-  if ("weather_desc" in data) {
+  // Check if it's the new Backend response
+  if ('weather_desc' in data) {
     const bw = data as BranchWeather;
     return {
-      weather: bw.weather_desc ?? "Tidak tersedia",
-      weatherCode: bw.weather_code ?? 0,
-      temperature: bw.temperature ?? 0,
-      humidity: bw.humidity ?? 0,
-      datetime: bw.scraped_at ?? new Date().toISOString(),
+      weather: bw.weather_desc || "Tidak tersedia",
+      weatherCode: bw.weather_code || 0,
+      temperature: bw.temperature || 0,
+      humidity: bw.humidity || 0,
+      datetime: bw.scraped_at || new Date().toISOString(),
       location: {
-        provinsi: "",
+        provinsi: "", // Backend might not send this, generic placement
         kota: bw.city,
         kecamatan: "",
         desa: "",
@@ -62,7 +69,7 @@ export function getCurrentWeather(
     };
   }
 
-  // Legacy BMKG structure
+  // Legacy path (if data comes from BMKG structure directly)
   const legacy = data as WeatherData;
   if (!legacy.data || legacy.data.length === 0) return null;
 
@@ -75,18 +82,18 @@ export function getCurrentWeather(
     if (!todayWeather || !todayTemp) return null;
 
     return {
-      weather: todayWeather.text ?? "Tidak tersedia",
-      weatherCode: todayWeather.value ?? 0,
-      temperature: todayTemp.value ?? 0,
-      humidity: todayHumidity?.value ?? 0,
-      datetime: todayWeather.datetime ?? new Date().toISOString(),
+      weather: todayWeather?.text || "Tidak tersedia",
+      weatherCode: todayWeather?.value || 0,
+      temperature: todayTemp?.value || 0,
+      humidity: todayHumidity?.value || 0,
+      datetime: todayWeather?.datetime || new Date().toISOString(),
       location: {
-        provinsi: legacy.lokasi?.provinsi ?? "",
-        kota: legacy.lokasi?.kota ?? "",
-        kecamatan: legacy.lokasi?.kecamatan ?? "",
-        desa: legacy.lokasi?.desa ?? "",
-        lat: legacy.lokasi?.lat ?? 0,
-        lon: legacy.lokasi?.lon ?? 0,
+        provinsi: legacy.lokasi?.provinsi || "",
+        kota: legacy.lokasi?.kota || "",
+        kecamatan: legacy.lokasi?.kecamatan || "",
+        desa: legacy.lokasi?.desa || "",
+        lat: legacy.lokasi?.lat || 0,
+        lon: legacy.lokasi?.lon || 0,
       },
     };
   } catch (error) {
@@ -95,23 +102,24 @@ export function getCurrentWeather(
   }
 }
 
-/** Map a BMKG weather code to an emoji icon. */
+// Mapping kode cuaca BMKG ke emoji/icon
 export function getWeatherIcon(weatherCode: number): string {
-  const icons: Record<number, string> = {
-    0: "☀️",
-    1: "⛅",
-    2: "⛅",
-    3: "☁️",
-    4: "🌫️",
-    5: "🌫️",
-    10: "🌫️",
-    45: "🌫️",
-    60: "🌧️",
-    61: "🌧️",
-    63: "🌧️",
-    80: "🌦️",
-    95: "⛈️",
-    97: "⛈️",
+  const weatherIcons: { [key: number]: string } = {
+    0: "☀️", // Cerah
+    1: "⛅", // Cerah Berawan
+    2: "⛅", // Cerah Berawan
+    3: "☁️", // Berawan
+    4: "🌫️", // Berawan Tebal
+    5: "🌫️", // Udara Kabur
+    10: "🌫️", // Asap
+    45: "🌫️", // Kabut
+    60: "🌧️", // Hujan Ringan
+    61: "🌧️", // Hujan Sedang
+    63: "🌧️", // Hujan Lebat
+    80: "🌦️", // Hujan Lokal
+    95: "⛈️", // Hujan Petir
+    97: "⛈️", // Hujan Petir
   };
-  return icons[weatherCode] ?? "🌤️";
+
+  return weatherIcons[weatherCode] || "🌤️";
 }

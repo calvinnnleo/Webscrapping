@@ -1,11 +1,15 @@
 /**
- * articleService.ts — Talks to the FastAPI backend via the Vite proxy.
+ * Article Service – talks to the FastAPI backend via the Vite proxy.
+ *
  * All requests go to /api/* which Vite proxies to http://localhost:8000/*.
  */
 
-import type { Article, ApiArticle, ArticleListResponse } from "@/types/Article";
+import type {
+    Article,
+    ApiArticle,
+    ArticleListResponse,
+} from "@/types/Article";
 import { mapApiArticle } from "@/types/Article";
-import { displayBranch, CITY_TO_BRANCH_ID } from "@/constants/branches";
 
 const BASE = "/api";
 
@@ -29,13 +33,15 @@ export interface PaginatedArticles {
     totalPages: number;
 }
 
-/** Fetch a paginated list of articles with optional filters. */
+/**
+ * Fetch a paginated list of articles with optional filters.
+ */
 export async function fetchArticles(
     params: FetchArticlesParams = {}
 ): Promise<PaginatedArticles> {
     const { page = 1, pageSize = 20, branchId, tag, search } = params;
 
-    // Search path: use the dedicated /articles/search endpoint
+    // If there's a search query use the /articles/search endpoint
     if (search && search.trim().length >= 2) {
         const qs = new URLSearchParams({
             q: search.trim(),
@@ -49,10 +55,17 @@ export async function fetchArticles(
         const resp = await fetch(`${BASE}/articles/search?${qs}`);
         if (!resp.ok) throw new Error(`Search failed: ${resp.status}`);
         const data: ArticleListResponse = await resp.json();
-        return toPaginated(data);
+
+        return {
+            articles: data.items.map(mapApiArticle),
+            total: data.total,
+            page: data.page,
+            pageSize: data.page_size,
+            totalPages: data.total_pages,
+        };
     }
 
-    // Normal listing
+    // Normal list endpoint
     const qs = new URLSearchParams({
         page: String(page),
         page_size: String(pageSize),
@@ -60,7 +73,7 @@ export async function fetchArticles(
 
     if (branchId && branchId !== "Semua Cabang") {
         qs.set("branch_id", branchId.toLowerCase());
-        qs.set("local_first", "false");
+        qs.set("local_first", "false"); // strict filter
     }
 
     if (tag) {
@@ -70,10 +83,19 @@ export async function fetchArticles(
     const resp = await fetch(`${BASE}/articles?${qs}`);
     if (!resp.ok) throw new Error(`Fetch articles failed: ${resp.status}`);
     const data: ArticleListResponse = await resp.json();
-    return toPaginated(data);
+
+    return {
+        articles: data.items.map(mapApiArticle),
+        total: data.total,
+        page: data.page,
+        pageSize: data.page_size,
+        totalPages: data.total_pages,
+    };
 }
 
-/** Fetch a single article by its numeric ID. Returns null if not found. */
+/**
+ * Fetch a single article by its numeric ID.
+ */
 export async function fetchArticleById(
     id: string | number
 ): Promise<Article | null> {
@@ -105,7 +127,7 @@ export async function fetchBranches(): Promise<BranchInfo[]> {
         return (data.items || []).map(
             (b: { id: string; name: string; article_count: number }) => ({
                 id: b.id,
-                name: displayBranch(b.id),
+                name: b.name,
                 articleCount: b.article_count,
             })
         );
@@ -136,10 +158,11 @@ export async function fetchBranchStats(
 }
 
 /* ------------------------------------------------------------------ */
-/*  Weather (from backend, not BMKG directly)                         */
+/*  Weather (from backend, not BMKG directly)                          */
 /* ------------------------------------------------------------------ */
 
 export interface BackendWeather {
+    wind_speed: number;
     branch_id: string;
     city: string;
     temperature: number | null;
@@ -170,20 +193,3 @@ export async function fetchWeatherByBranch(
         return null;
     }
 }
-
-/* ------------------------------------------------------------------ */
-/*  Internal helpers                                                   */
-/* ------------------------------------------------------------------ */
-
-function toPaginated(data: ArticleListResponse): PaginatedArticles {
-    return {
-        articles: data.items.map(mapApiArticle),
-        total: data.total,
-        page: data.page,
-        pageSize: data.page_size,
-        totalPages: data.total_pages,
-    };
-}
-
-// Re-export for convenience so callers don't need to import from constants
-export { CITY_TO_BRANCH_ID, displayBranch };

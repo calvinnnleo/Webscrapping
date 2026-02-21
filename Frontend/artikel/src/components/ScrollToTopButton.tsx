@@ -77,7 +77,7 @@ export function ScrollToTopButton() {
             strokeDasharray={circumference}
             strokeDashoffset={strokeDashoffset}
             strokeLinecap="round"
-            className="text-gray-900 transition-all duration-150 ease-out"
+            className="text-[#3A9542] transition-all duration-150 ease-out"
           />
         </svg>
 

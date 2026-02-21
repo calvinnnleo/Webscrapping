@@ -1,9 +1,9 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Navbar } from "@/components/layout/Navbar";
-import { Home } from "@/pages/Home";
-import { ArticleDetail } from "@/pages/ArticleDetail";
-import { Analytics } from "@/pages/Analytics";
-import { NotFound } from "@/pages/NotFound";
+import { Home } from "./pages/Home";
+import { ArticleDetail } from "./pages/ArticleDetail";
+import { Analytics } from "./pages/Analytics";
+import { NotFound } from "./pages/NotFound";
 
 function App() {
   return (
