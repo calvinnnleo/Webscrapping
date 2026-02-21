@@ -1,0 +1,13 @@
+
+> artikel@0.0.0 build
+> tsc -b && vite build
+
+src/components/sections/SearchSection.tsx(1,8): error TS6133: 'React' is declared but its value is never read.
+src/main.tsx(4,17): error TS2307: Cannot find module './App' or its corresponding type declarations.
+src/pages/Analytics.tsx(23,35): error TS2307: Cannot find module '@/components/ScrollToTopButton' or its corresponding type declarations.
+src/pages/ArticleDetail.tsx(6,35): error TS2307: Cannot find module '@/components/ScrollToTopButton' or its corresponding type declarations.
+src/pages/ArticleDetail.tsx(7,34): error TS2307: Cannot find module './ArticleDetail/hooks' or its corresponding type declarations.
+src/pages/ArticleDetail.tsx(8,33): error TS2307: Cannot find module './ArticleDetail/constants' or its corresponding type declarations.
+src/pages/ArticleDetail.tsx(9,41): error TS2307: Cannot find module './ArticleDetail/components' or its corresponding type declarations.
+src/pages/ArticleDetail.tsx(10,33): error TS2307: Cannot find module './ArticleDetail/ContentRenderer' or its corresponding type declarations.
+src/pages/Home.tsx(11,35): error TS2307: Cannot find module '@/components/ScrollToTopButton' or its corresponding type declarations.

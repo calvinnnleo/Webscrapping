@@ -4,11 +4,8 @@ import type { Article } from "../../types/Article";
 interface Props {
   article: Article;
   number: number;
-<<<<<<< HEAD
 
 
-=======
->>>>>>> origin/calvin
 }
 
 export function TopArticleCard({ article, number }: Props) {
@@ -20,10 +17,7 @@ export function TopArticleCard({ article, number }: Props) {
         <div className="absolute top-4 left-4 bg-[#3A9542] w-12 h-12 rounded-lg flex items-center justify-center shadow-md">
           <span className="text-xl font-bold text-white">{number}</span>
         </div>
-<<<<<<< HEAD
         
-=======
->>>>>>> origin/calvin
 
         {/* JUDUL - Fixed 2 lines, with left padding for badge */}
         <h3 className="font-bold text-lg mb-3 line-clamp-2 min-h-[56px] group-hover:text-green-600 transition-colors pl-16">
@@ -56,11 +50,7 @@ export function TopArticleCard({ article, number }: Props) {
 
         {/* BADGE CABANG - Bottom Right (Inside Card) */}
         <div className="absolute bottom-4 right-4">
-<<<<<<< HEAD
           <span className="px-3 py-1 text-xs font-semibold rounded-full border inline-block bg-white shadow-md" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-=======
-          <span className="px-3 py-1 text-xs font-semibold rounded-full border inline-block bg-white shadow-md">
->>>>>>> origin/calvin
             {article.cabang}
           </span>
         </div>

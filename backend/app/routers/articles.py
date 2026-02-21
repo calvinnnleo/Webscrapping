@@ -152,7 +152,6 @@ async def search_articles(
     )
 
 
-<<<<<<< HEAD
 @router.get("/pending-summary", response_model=List[ArticleResponse])
 async def get_pending_summary_articles(
     limit: int = Query(50, ge=1, le=200),
@@ -169,15 +168,6 @@ async def get_pending_summary_articles(
     
     articles = db.execute(query).scalars().all()
     return [ArticleResponse.model_validate(a) for a in articles]
-=======
-@router.get("/{article_id}", response_model=ArticleResponse)
-async def get_article(article_id: int, db: Session = Depends(get_db)):
-    """Get article by ID."""
-    article = db.get(Article, article_id)
-    if not article:
-        raise HTTPException(status_code=404, detail="Article not found")
-    return ArticleResponse.model_validate(article)
->>>>>>> origin/calvin
 
 
 @router.get("/by-branch/{branch_id}", response_model=ArticleListResponse)
@@ -192,13 +182,10 @@ async def get_articles_by_branch(
         page=page,
         page_size=page_size,
         branch_id=branch_id,
-<<<<<<< HEAD
         source_id=None,
         tag=None,
         status=None,
         local_first=True,
-=======
->>>>>>> origin/calvin
         db=db,
     )
 
@@ -225,20 +212,15 @@ async def get_articles_by_tag(
     return await list_articles(
         page=page,
         page_size=page_size,
-<<<<<<< HEAD
         branch_id=None,
         source_id=None,
         tag=tag,
         status=None,
         local_first=True,
-=======
-        tag=tag,
->>>>>>> origin/calvin
         db=db,
     )
 
 
-<<<<<<< HEAD
 @router.get("/{article_id}", response_model=ArticleResponse)
 async def get_article(article_id: int, db: Session = Depends(get_db)):
     """Get article by ID."""
@@ -246,21 +228,3 @@ async def get_article(article_id: int, db: Session = Depends(get_db)):
     if not article:
         raise HTTPException(status_code=404, detail="Article not found")
     return ArticleResponse.model_validate(article)
-=======
-@router.get("/pending-summary", response_model=List[ArticleResponse])
-async def get_pending_summary_articles(
-    limit: int = Query(50, ge=1, le=200),
-    db: Session = Depends(get_db),
-):
-    """Get articles pending LLM summarization."""
-    query = (
-        select(Article)
-        .where(Article.summary_status == SummaryStatus.PENDING)
-        .where(Article.scrape_status == ScrapeStatus.DONE)
-        .order_by(Article.scraped_at.desc())
-        .limit(limit)
-    )
-    
-    articles = db.execute(query).scalars().all()
-    return [ArticleResponse.model_validate(a) for a in articles]
->>>>>>> origin/calvin

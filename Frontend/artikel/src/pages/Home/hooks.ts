@@ -1,10 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
-<<<<<<< HEAD
 import type { Article } from "@/types/Article";
-=======
-import { Article } from "@/types/Article";
->>>>>>> origin/calvin
 
 interface UseHomeFilterReturn {
   selectedCabang: string;

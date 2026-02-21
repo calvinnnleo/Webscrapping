@@ -513,11 +513,7 @@ class ArticleRepository:
 
 
 # ==================== Logging Repository ====================
-<<<<<<< HEAD
-=======
 
-
->>>>>>> origin/calvin
 class ScrapeLogRepository:
     """Repository for scrape logging."""
 
@@ -586,10 +582,7 @@ class ScrapeLogRepository:
                 .order_by(ScrapeLog.created_at)
             )
             return list(result.scalars().all())
-<<<<<<< HEAD
-    
-=======
->>>>>>> origin/calvin
+
 
 
 # ==================== Stats Repository ====================

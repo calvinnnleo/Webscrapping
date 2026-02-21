@@ -15,16 +15,12 @@ SCRAPER_DIR = ROOT_DIR / "scraper"
 sys.path.insert(0, str(SCRAPER_DIR))
 sys.path.insert(0, str(BACKEND_DIR))
 
-<<<<<<< HEAD
 # Load .env
 try:
     from dotenv import load_dotenv
     load_dotenv(BACKEND_DIR / ".env")
 except ImportError:
     pass
-
-=======
->>>>>>> origin/calvin
 # Set default env vars
 if not os.getenv("DATABASE_URL"):
     print("ERROR: DATABASE_URL not set!")

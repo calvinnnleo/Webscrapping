@@ -78,11 +78,7 @@ class ScrapingPipeline:
         # Run for all enabled sources
         result = pipeline.run_all()
     """
-<<<<<<< HEAD
- 
-=======
 
->>>>>>> origin/calvin
     def __init__(
         self,
         config: PipelineConfig,
@@ -191,10 +187,7 @@ class ScrapingPipeline:
         run_metrics.log_summary()
 
         return run_metrics
-<<<<<<< HEAD
-    
-=======
->>>>>>> origin/calvin
+
 
     def run_source(
         self,
