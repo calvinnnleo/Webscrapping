@@ -1,5 +1,0 @@
-
-> artikel@0.0.0 build
-> tsc -b && vite build
-
-src/components/sections/SearchSection.tsx(1,8): error TS6133: 'React' is declared but its value is never read.
