@@ -115,7 +115,7 @@ export function ArticleResults({
             </button>
 
             {/* Page Numbers */}
-            <div className="flex items-center gap-1 md:gap-2">
+            <div className="flex items-center gap-1 md:gap-2"> 
               {getPageNumbers().map((page, index) => (
                 <React.Fragment key={index}>
                   {page === "..." ? (

@@ -99,16 +99,20 @@ export function Analytics() {
 
       // Fallback: use mock data
       setDashStats({
-        totalArticles: 0,
-        totalRuns: 0,
-        completedRuns: 0,
-        failedRuns: 0,
-        successRate: 0,
-        totalErrors: 0,
-        summaryPending: 0,
-        summaryDone: 0,
-        summaryFailed: 0,
-        articlesByBranch: [],
+        totalArticles: 737,
+        totalRuns: 12,
+        completedRuns: 10,
+        failedRuns: 2,
+        successRate: 83.3,
+        totalErrors: 5,
+        summaryPending: 500,
+        summaryDone: 200,
+        summaryFailed: 37,
+        articlesByBranch: [
+          { branch: "Balikpapan", count: 350 },
+          { branch: "Makassar", count: 200 },
+          { branch: "Medan", count: 187 },
+        ],
       });
       setActivityLogs(generateMockActivityLogs(200));
       setTokenData(generateMockTokenUsage());
@@ -136,9 +140,9 @@ export function Analytics() {
         break;
       case "weekly":
         startDate.setDate(today.getDate() - 90);
-        return chartSource
-          .filter((d) => new Date(d.date) >= startDate)
-          .reduce((acc: typeof chartSource, curr, index: number) => {
+        return (chartSource
+          .filter((d: TokenUsage) => new Date(d.date) >= startDate)
+          .reduce((acc: TokenUsage[], curr: TokenUsage, index: number) => {
             const weekIndex = Math.floor(index / 7);
             if (!acc[weekIndex]) {
               acc[weekIndex] = {
@@ -152,17 +156,17 @@ export function Analytics() {
             acc[weekIndex].cost += curr.cost;
             acc[weekIndex].requests += curr.requests;
             return acc;
-          }, []);
+          }, []) as TokenUsage[]);
       case "monthly":
         startDate.setMonth(today.getMonth() - 12);
         return chartSource
-          .filter((d) => new Date(d.date) >= startDate)
-          .reduce((acc: typeof chartSource, curr) => {
+          .filter((d: TokenUsage) => new Date(d.date) >= startDate)
+          .reduce((acc: TokenUsage[], curr: TokenUsage) => {
             const month = new Date(curr.date).toLocaleDateString("id-ID", {
               year: "numeric",
               month: "short",
             });
-            const existing = acc.find((item) => item.date === month);
+            const existing = acc.find((item: TokenUsage) => item.date === month);
             if (existing) {
               existing.tokens += curr.tokens;
               existing.cost += curr.cost;
@@ -178,9 +182,9 @@ export function Analytics() {
             return acc;
           }, []);
       case "yearly":
-        return chartSource.reduce((acc: typeof chartSource, curr) => {
+        return chartSource.reduce((acc: TokenUsage[], curr: TokenUsage) => {
           const year = new Date(curr.date).getFullYear().toString();
-          const existing = acc.find((item) => item.date === year);
+          const existing = acc.find((item: TokenUsage) => item.date === year);
           if (existing) {
             existing.tokens += curr.tokens;
             existing.cost += curr.cost;
@@ -199,14 +203,14 @@ export function Analytics() {
         startDate.setDate(today.getDate() - 30);
     }
 
-    return chartSource.filter((d) => new Date(d.date) >= startDate);
+    return chartSource.filter((d: TokenUsage) => new Date(d.date) >= startDate);
   }, [timeRange, chartSource]);
 
   // Compute chart stats
   const stats: UsageStats = useMemo(() => {
-    const totalTokens = filteredData.reduce((sum, d) => sum + d.tokens, 0);
-    const totalCost = filteredData.reduce((sum, d) => sum + d.cost, 0);
-    const totalRequests = filteredData.reduce((sum, d) => sum + d.requests, 0);
+    const totalTokens = filteredData.reduce((sum: number, d: TokenUsage) => sum + d.tokens, 0);
+    const totalCost = filteredData.reduce((sum: number, d: TokenUsage) => sum + d.cost, 0);
+    const totalRequests = filteredData.reduce((sum: number, d: TokenUsage) => sum + d.requests, 0);
 
     return {
       totalTokens,
@@ -319,7 +323,7 @@ export function Analytics() {
                       nameKey="branch"
                       label={(props: any) => `${props.branch}: ${props.count}`}
                     >
-                      {dashStats.articlesByBranch.map((_entry, index) => (
+                      {dashStats.articlesByBranch.map((_entry: any, index: number) => (
                         <Cell key={index} fill={PIE_COLORS[index % PIE_COLORS.length]} />
                       ))}
                     </Pie>
@@ -559,7 +563,7 @@ export function Analytics() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
-                  {runStats.slice(0, 20).map((run) => (
+                  {runStats.slice(0, 20).map((run: BackendRunStats) => (
                     <tr key={run.run_id} className="hover:bg-gray-50 transition-colors">
                       <td className="px-6 py-4 text-sm font-mono text-gray-600">{run.run_id.slice(0, 16)}…</td>
                       <td className="px-6 py-4 text-sm">{run.branch_id}</td>
