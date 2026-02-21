@@ -1,11 +1,4 @@
-export const WEATHER_DATA = [
-  { location: "Balikpapan", temperature: 32, condition: "Cerah Berawan", humidity: 75 },
-  { location: "Makassar", temperature: 30, condition: "Berawan", humidity: 70 },
-  { location: "Medan", temperature: 28, condition: "Hujan Ringan", humidity: 85 },
-  { location: "Jakarta", temperature: 31, condition: "Cerah", humidity: 68 },
-  { location: "Surabaya", temperature: 33, condition: "Panas", humidity: 72 },
-  { location: "Bandung", temperature: 26, condition: "Sejuk", humidity: 78 },
-];
+
 
 export const PER_PAGE_OPTIONS = [6, 8, 12, 20, 30];
 

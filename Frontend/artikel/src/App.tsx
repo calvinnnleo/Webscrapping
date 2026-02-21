@@ -9,16 +9,16 @@ import { useState, useEffect } from "react";
 function App() {
   const [isNavbarVisible, setIsNavbarVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
-  const [scrollTimeout, setScrollTimeout] = useState<NodeJS.Timeout | null>(null);
+  const [scrollTimeout, setScrollTimeout] = useState<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
-      
+
       // Tampilkan navbar saat di top
       if (currentScrollY < 50) {
         setIsNavbarVisible(true);
-      } 
+      }
       // Sembunyikan navbar saat scroll down (dengan threshold 80px)
       else if (currentScrollY > lastScrollY + 80) {
         setIsNavbarVisible(false);
@@ -27,7 +27,7 @@ function App() {
       else if (currentScrollY + 50 < lastScrollY) {
         setIsNavbarVisible(true);
       }
-      
+
       setLastScrollY(currentScrollY);
     };
 

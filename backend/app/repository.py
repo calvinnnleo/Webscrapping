@@ -513,8 +513,6 @@ class ArticleRepository:
 
 
 # ==================== Logging Repository ====================
-
-
 class ScrapeLogRepository:
     """Repository for scrape logging."""
 
@@ -583,6 +581,7 @@ class ScrapeLogRepository:
                 .order_by(ScrapeLog.created_at)
             )
             return list(result.scalars().all())
+    
 
 
 # ==================== Stats Repository ====================

@@ -99,20 +99,16 @@ export function Analytics() {
 
       // Fallback: use mock data
       setDashStats({
-        totalArticles: 737,
-        totalRuns: 12,
-        completedRuns: 10,
-        failedRuns: 2,
-        successRate: 83.3,
-        totalErrors: 5,
-        summaryPending: 500,
-        summaryDone: 200,
-        summaryFailed: 37,
-        articlesByBranch: [
-          { branch: "Balikpapan", count: 350 },
-          { branch: "Makassar", count: 200 },
-          { branch: "Medan", count: 187 },
-        ],
+        totalArticles: 0,
+        totalRuns: 0,
+        completedRuns: 0,
+        failedRuns: 0,
+        successRate: 0,
+        totalErrors: 0,
+        summaryPending: 0,
+        summaryDone: 0,
+        summaryFailed: 0,
+        articlesByBranch: [],
       });
       setActivityLogs(generateMockActivityLogs(200));
       setTokenData(generateMockTokenUsage());

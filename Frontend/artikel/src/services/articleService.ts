@@ -162,6 +162,7 @@ export async function fetchBranchStats(
 /* ------------------------------------------------------------------ */
 
 export interface BackendWeather {
+    wind_speed: number;
     branch_id: string;
     city: string;
     temperature: number | null;

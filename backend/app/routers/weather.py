@@ -32,6 +32,51 @@ BRANCH_CITY_MAP = {
 }
 
 
+@router.get("/alerts/nowcast")
+async def get_weather_alerts():
+    """
+    Get active weather alerts from BMKG Nowcast.
+
+    Endpoint: https://www.bmkg.go.id/alerts/nowcast/id
+    Returns current weather warnings across Indonesia.
+    """
+    try:
+        from scraper.bmkg_scraper import BMKGScraper
+
+        scraper = BMKGScraper()
+        try:
+            alerts = await scraper.get_weather_alerts()
+        finally:
+            await scraper.close()
+
+        return {
+            "total": len(alerts),
+            "alerts": [
+                {
+                    "event": a.event,
+                    "headline": a.headline,
+                    "description": a.description,
+                    "effective": a.effective,
+                    "expires": a.expires,
+                    "sender_name": a.sender_name,
+                    "web_url": a.web_url,
+                }
+                for a in alerts
+            ],
+        }
+
+    except ImportError:
+        raise HTTPException(
+            status_code=500,
+            detail="BMKG scraper module not available",
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Error fetching alerts: {str(e)}",
+        )
+
+
 @router.get("/{branch_id}", response_model=WeatherResponse)
 async def get_weather_for_branch(branch_id: str):
     """

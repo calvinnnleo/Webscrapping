@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { Article } from "@/types/Article";
+import type { Article } from "@/types/Article";
 
 interface UseHomeFilterReturn {
   selectedCabang: string;

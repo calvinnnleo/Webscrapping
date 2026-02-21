@@ -167,7 +167,7 @@ export function FilterSection({
         {/* Selected Badge */}
         {selectedCabang !== "Semua Cabang" && (
           <div className="flex flex-wrap gap-2 mt-3">
-            <div className="flex items-center gap-2 bg-black text-white px-3 py-1.5 rounded-full text-sm">
+            <div className="flex items-center gap-2 bg-green-600 text-white px-3 py-1.5 rounded-full text-sm">
               <span>{selectedCabang}</span>
               <button
                 onClick={() => handleCabangChange("Semua Cabang")}
@@ -194,7 +194,7 @@ export function FilterSection({
             >
               <input
                 type="checkbox"
-                className="w-4 h-4 cursor-pointer"
+                className="w-4 h-4 cursor-pointer accent-[#3A9542]"
                 checked={selectedCategories.includes(category)}
                 onChange={() => onCategoryToggle(category)}
               />
