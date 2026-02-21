@@ -52,10 +52,14 @@ export function FilterSection({
   };
 
   return (
+<<<<<<< HEAD
     <div 
       className="bg-gray-50 px-6 md:px-10 py-6 md:py-8 border-b-2 border-gray-200 space-y-6"
       style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
     >
+=======
+    <div className="bg-gray-50 px-6 md:px-10 py-6 md:py-8 border-b-2 border-gray-200 space-y-6">
+>>>>>>> origin/calvin
       {/* FILTER CABANG - RADIO BUTTON dengan SEARCH & ICON X */}
       <div>
         <h3 className="font-bold text-lg mb-3 text-gray-900">Filter Cabang:</h3>
@@ -167,7 +171,11 @@ export function FilterSection({
         {/* Selected Badge */}
         {selectedCabang !== "Semua Cabang" && (
           <div className="flex flex-wrap gap-2 mt-3">
+<<<<<<< HEAD
             <div className="flex items-center gap-2 bg-green-600 text-white px-3 py-1.5 rounded-full text-sm">
+=======
+            <div className="flex items-center gap-2 bg-black text-white px-3 py-1.5 rounded-full text-sm">
+>>>>>>> origin/calvin
               <span>{selectedCabang}</span>
               <button
                 onClick={() => handleCabangChange("Semua Cabang")}
@@ -194,7 +202,11 @@ export function FilterSection({
             >
               <input
                 type="checkbox"
+<<<<<<< HEAD
                 className="w-4 h-4 cursor-pointer accent-[#3A9542]"
+=======
+                className="w-4 h-4 cursor-pointer"
+>>>>>>> origin/calvin
                 checked={selectedCategories.includes(category)}
                 onChange={() => onCategoryToggle(category)}
               />
@@ -232,4 +244,8 @@ export function FilterSection({
       </div>
     </div>
   );
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> origin/calvin

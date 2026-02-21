@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { Link, useLocation } from "react-router-dom";
 
 // 1. Sentralisasi Data Navigasi
@@ -53,8 +54,37 @@ export function Navbar({ isVisible = true }: NavbarProps) {
             })}
           </div>
 
+=======
+export function Navbar() {
+  return (
+    <nav className="bg-[#3A9542] border-b border-green-700 shadow-sm sticky top-0 z-50">
+      <div className="max-w-7xl mx-auto px-6 py-4">
+        <div className="flex items-center justify-between">
+          {/* Logo Kiri */}
+          <a href="/" className="flex items-center">
+            <img 
+              src="https://upload.wikimedia.org/wikipedia/commons/a/ad/Logospil.png" 
+              alt="SPIL Logo" 
+              className="h-10 w-auto"
+            />
+          </a>
+          
+          {/* Menu Kanan */}
+          <div className="flex items-center space-x-10">
+            <a href="/" className="font-semibold text-white hover:text-green-100 transition">
+              Home
+            </a>
+            <a href="/analytics" className="font-semibold text-white hover:text-green-100 transition">
+              Analytics
+            </a>
+          </div>
+>>>>>>> origin/calvin
         </div>
       </div>
     </nav>
   );
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> origin/calvin

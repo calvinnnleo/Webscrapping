@@ -17,9 +17,13 @@ load_dotenv(os.path.join(os.path.dirname(__file__), '..', 'backend', '.env'))
 
 from summarizer.pipeline import SummaryPipeline, SummaryPipelineConfig
 
+<<<<<<< HEAD
 DB_URL = os.getenv("DATABASE_URL")
 if not DB_URL:
     logging.warning("DATABASE_URL not set in environment, summarization may fail")
+=======
+DB_URL = os.getenv("DATABASE_URL", "postgresql://postgres:cubecult@localhost:5432/webscrap")
+>>>>>>> origin/calvin
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini")  # "gemini" or "grok"
 
 

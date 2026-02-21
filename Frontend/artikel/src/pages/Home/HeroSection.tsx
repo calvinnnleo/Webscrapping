@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 import type { Article } from "@/types/Article";
+=======
+import { Article } from "@/types/Article";
+>>>>>>> origin/calvin
 import { TopArticleCard } from "@/components/articles/TopArticleCard";
 
 interface HeroSectionProps {
@@ -21,7 +25,10 @@ const HeroSection = ({ topArticles, onScrollClick }: HeroSectionProps) => (
         Artikel terpilih dan paling banyak dibaca minggu ini
       </p>
 
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/calvin
       <button
         onClick={onScrollClick}
         className="inline-flex items-center gap-2.5 border-2 border-[#3A9542] text-[#3A9542] font-bold text-xs tracking-widest uppercase px-6 py-2.5 bg-transparent cursor-pointer transition-all duration-300 hover:bg-[#3A9542] hover:text-white hover:shadow-lg hover:-translate-y-0.5 mt-9"

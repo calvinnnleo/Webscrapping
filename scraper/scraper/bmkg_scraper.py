@@ -151,11 +151,14 @@ class BMKGScraper:
         """
         Parse BMKG prakiraan cuaca API response.
 
+<<<<<<< HEAD
         Picks the forecast slot for the **current 3-hour window** — i.e. the most
         recent entry whose utc_datetime is still in the past (or exactly now).
         Using abs() could accidentally pick the *next* upcoming slot, which differs
         from what the BMKG website shows as the current condition.
 
+=======
+>>>>>>> origin/calvin
         API response structure:
         {
             "lokasi": {...},
@@ -163,12 +166,22 @@ class BMKGScraper:
                 {
                     "lokasi": {...},
                     "cuaca": [
+<<<<<<< HEAD
                         [   // day 1 — 8 entries per day (per 3 hours)
                             {"utc_datetime": "...", "local_datetime": "...",
                              "t": 28, "hu": 80, "weather_desc": "Berawan",
                              "ws": 5.2, "wd": "N", ...},
                         ],
                         [   // day 2 ...  ]
+=======
+                        [   // day 1
+                            {"utc_datetime": "...", "t": 28, "hu": 80, "weather_desc": "Berawan", ...},
+                            ...  // 8 entries per day (per 3 hours)
+                        ],
+                        [   // day 2
+                            ...
+                        ]
+>>>>>>> origin/calvin
                     ]
                 }
             ]
@@ -186,6 +199,7 @@ class BMKGScraper:
                 logger.warning("No forecast data in BMKG response")
                 return None
 
+<<<<<<< HEAD
             now = datetime.utcnow()
 
             # Strategy: find the LATEST forecast whose utc_datetime <= now
@@ -221,10 +235,34 @@ class BMKGScraper:
                 f"t={best_forecast.get('t')}°C | "
                 f"desc={best_forecast.get('weather_desc')}"
             )
+=======
+            # Get the most current forecast (first entry of first day)
+            # Find the closest forecast to current time
+            now = datetime.utcnow()
+            closest_forecast = None
+            min_diff = float("inf")
+
+            for day_forecasts in cuaca_days:
+                for forecast in day_forecasts:
+                    try:
+                        utc_str = forecast.get("utc_datetime", "")
+                        forecast_time = datetime.strptime(utc_str, "%Y-%m-%d %H:%M:%S")
+                        diff = abs((forecast_time - now).total_seconds())
+                        if diff < min_diff:
+                            min_diff = diff
+                            closest_forecast = forecast
+                    except (ValueError, TypeError):
+                        continue
+
+            if not closest_forecast:
+                # Fallback: use first forecast
+                closest_forecast = cuaca_days[0][0]
+>>>>>>> origin/calvin
 
             return WeatherData(
                 branch_id=config["branch_id"],
                 city=config["city_name"],
+<<<<<<< HEAD
                 temperature=best_forecast.get("t"),
                 humidity=best_forecast.get("hu"),
                 weather_code=best_forecast.get("weather"),
@@ -235,6 +273,18 @@ class BMKGScraper:
                 cloud_cover=best_forecast.get("tcc"),
                 visibility=best_forecast.get("vs_text"),
                 local_datetime=best_forecast.get("local_datetime"),
+=======
+                temperature=closest_forecast.get("t"),
+                humidity=closest_forecast.get("hu"),
+                weather_code=closest_forecast.get("weather"),
+                weather_desc=closest_forecast.get("weather_desc"),
+                weather_desc_en=closest_forecast.get("weather_desc_en"),
+                wind_speed=closest_forecast.get("ws"),
+                wind_direction=closest_forecast.get("wd"),
+                cloud_cover=closest_forecast.get("tcc"),
+                visibility=closest_forecast.get("vs_text"),
+                local_datetime=closest_forecast.get("local_datetime"),
+>>>>>>> origin/calvin
                 forecast_date=date.today(),
             )
 
@@ -242,7 +292,10 @@ class BMKGScraper:
             logger.error(f"Error parsing BMKG response: {e}")
             return None
 
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/calvin
     async def get_weather_alerts(self) -> List[WeatherAlert]:
         """
         Get weather alerts/warnings from BMKG Nowcast API.

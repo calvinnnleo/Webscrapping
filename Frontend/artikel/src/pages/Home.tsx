@@ -1,15 +1,21 @@
 // src/pages/Home.tsx
 
 import { useState, useEffect, useRef } from "react";
+<<<<<<< HEAD
 import { useLocation, Link } from "react-router-dom";
 import type { Article } from "@/types/Article";
 import { fetchArticles, fetchWeatherAll } from "@/services/articleService";
+=======
+import { useLocation } from "react-router-dom";
+import { mockArticles } from "@/constants/mockArticles";
+>>>>>>> origin/calvin
 import { ArticleResults } from "@/components/articles/ArticleResults";
 import { WeatherBanner } from "@/components/sections/WeatherBanner";
 import { FilterSection } from "@/components/sections/FilterSection";
 import { SearchSection } from "@/components/sections/SearchSection";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 
+<<<<<<< HEAD
 /** Map BMKG weather_desc to the condition keys WeatherBanner understands */
 function mapCondition(desc: string | null): string {
   if (!desc) return "Cerah";
@@ -25,6 +31,11 @@ function mapCondition(desc: string | null): string {
 // ── DIAGONAL SPLIT TOP 5 ──
 function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Article[]; onScrollToArticles: () => void }) {
   const [activeIndex, setActiveIndex] = useState(0);
+=======
+// ── DIAGONAL SPLIT TOP 5 ──
+function DiagonalTop5({ onScrollToArticles }: { onScrollToArticles: () => void }) {
+  const topArticles = mockArticles.slice(0, 5);
+>>>>>>> origin/calvin
 
   return (
     <section
@@ -53,16 +64,37 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
           clip-path: polygon(0 0, 100% 6%, 100% 100%, 0 94%);
           transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
         }
+<<<<<<< HEAD
+=======
+        .diag-item:hover {
+          background: linear-gradient(135deg, rgba(58,149,66,0.18) 0%, rgba(44,125,50,0.18) 100%) !important;
+          transform: translateY(-20px);
+        }
+>>>>>>> origin/calvin
         .diag-number {
           font-family: 'Montserrat', sans-serif;
           font-size: 5.5rem;
           font-weight: 900;
+<<<<<<< HEAD
+=======
+          color: rgba(26,31,26,0.08);
+>>>>>>> origin/calvin
           line-height: 1;
           transition: all 0.5s ease;
           user-select: none;
         }
+<<<<<<< HEAD
         .diag-title {
           font-family: 'Plus Jakarta Sans', sans-serif;
+=======
+        .diag-item:hover .diag-number {
+          color: #3A9542;
+          display: inline-block;
+          transform: scale(1.2);
+        }
+        .diag-title {
+          font-family: 'Montserrat', sans-serif;
+>>>>>>> origin/calvin
           font-size: 1rem;
           font-weight: 600;
           color: #1a1f1a;
@@ -72,10 +104,23 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
         }
         .diag-location {
           font-size: 0.78rem;
+<<<<<<< HEAD
+=======
+          color: #3A9542;
+>>>>>>> origin/calvin
           font-weight: 700;
           text-transform: uppercase;
           letter-spacing: 2px;
         }
+<<<<<<< HEAD
+=======
+        .hero-highlight {
+          background: linear-gradient(135deg, #3A9542, #2d6a4f);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          background-clip: text;
+        }
+>>>>>>> origin/calvin
         .diag-cta-btn {
           transition: all 0.3s ease;
         }
@@ -85,6 +130,31 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
           box-shadow: 0 8px 24px rgba(58,149,66,0.3);
           transform: translateY(-2px);
         }
+<<<<<<< HEAD
+=======
+        .filter-accordion {
+          display: grid;
+          transition: grid-template-rows 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+                      opacity 0.35s ease;
+        }
+        .filter-accordion.open {
+          grid-template-rows: 1fr;
+          opacity: 1;
+        }
+        .filter-accordion.closed {
+          grid-template-rows: 0fr;
+          opacity: 0;
+        }
+        .filter-accordion-inner {
+          overflow: hidden;
+        }
+        .chevron-icon {
+          transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .chevron-icon.rotated {
+          transform: rotate(180deg);
+        }
+>>>>>>> origin/calvin
       `}</style>
 
       <div className="pulse-blob" />
@@ -93,14 +163,22 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
         <div className="mb-12 text-center">
           <div
             className="inline-flex items-center gap-2 bg-[#3A9542] text-white text-xs font-bold tracking-widest uppercase px-4 py-1 rounded mb-5"
+<<<<<<< HEAD
             style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+=======
+            style={{ fontFamily: "'Montserrat', sans-serif" }}
+>>>>>>> origin/calvin
           >
             Berita Relevan
           </div>
           <h1
             className="font-black uppercase leading-none mb-4"
             style={{
+<<<<<<< HEAD
               fontFamily: "'Plus Jakarta Sans', sans-serif",
+=======
+              fontFamily: "'DM Sans', sans-serif",
+>>>>>>> origin/calvin
               fontSize: "clamp(4rem, 10vw, 9rem)",
               letterSpacing: "-3px",
               color: "#1a1f1a",
@@ -110,13 +188,22 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
           </h1>
           <p
             className="text-lg tracking-[3px] uppercase"
+<<<<<<< HEAD
             style={{ color: "#000000", fontWeight: 300, fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+=======
+            style={{
+              color: "#000000",
+              fontWeight: 300,
+              fontFamily: "'Montserrat', sans-serif",
+            }}
+>>>>>>> origin/calvin
           >
             Artikel Paling Relevan Minggu Ini
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-0">
+<<<<<<< HEAD
           {topArticles.map((article, index) => {
             const isStay = activeIndex === index;
 
@@ -170,13 +257,43 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
               </Link>
             );
           })}
+=======
+          {topArticles.map((article, index) => (
+            <div
+              key={article.id}
+              className="diag-item relative px-7 py-14 border-r border-black/10 last:border-r-0 cursor-pointer text-center"
+              style={{
+                background: "linear-gradient(135deg, rgba(0,0,0,0.03) 0%, rgba(0,0,0,0.06) 100%)",
+              }}
+            >
+              <div className="diag-number mb-7">
+                {String(index + 1).padStart(2, "0")}
+              </div>
+              <h3 className="diag-title">{article.title}</h3>
+              <div className="flex items-center justify-center gap-1.5">
+                <svg className="w-3 h-3 flex-shrink-0" style={{ color: "#3A9542" }}
+                  fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd"
+                    d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z"
+                    clipRule="evenodd"/>
+                </svg>
+                <p className="diag-location">{article.cabang}</p>
+              </div>
+            </div>
+          ))}
+>>>>>>> origin/calvin
         </div>
 
         <div className="mt-14 flex items-center justify-center">
           <button
             onClick={onScrollToArticles}
+<<<<<<< HEAD
             className="diag-cta-btn inline-flex items-center gap-2.5 border-2 border-[#3A9542] text-[#3A9542] font-bold text-xs tracking-widest uppercase px-6 py-2.5 bg-transparent cursor-pointer rounded-lg"
             style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+=======
+            className="diag-cta-btn inline-flex items-center gap-2.5 border-2 border-[#3A9542] text-[#3A9542] font-bold text-xs tracking-widest uppercase px-6 py-2.5 bg-transparent cursor-pointer"
+            style={{ fontFamily: "'Montserrat', sans-serif" }}
+>>>>>>> origin/calvin
           >
             Lihat Semua Artikel
             <span>↓</span>
@@ -190,8 +307,12 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
 // ── HOME PAGE ──
 export function Home() {
   const location = useLocation();
+<<<<<<< HEAD
   // 1. PERBAIKAN: Mengubah HTMLElement menjadi HTMLDivElement agar lebih tepat untuk bungkus <div>
   const articlesRef = useRef<HTMLDivElement>(null);
+=======
+  const articlesRef = useRef<HTMLElement>(null);
+>>>>>>> origin/calvin
 
   const [selectedCabang, setSelectedCabang] = useState<string>("Semua Cabang");
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
@@ -202,6 +323,7 @@ export function Home() {
 
   const perPageOptions = [6, 8, 12, 20, 30];
 
+<<<<<<< HEAD
   // ── Backend: articles (server-side pagination) ──
   const [articles, setArticles] = useState<Article[]>([]);
   const [topArticles, setTopArticles] = useState<Article[]>([]);
@@ -253,6 +375,16 @@ export function Home() {
       })
       .catch(() => { });
   }, []);
+=======
+  const weatherData = [
+    { location: "Balikpapan", temperature: 32, condition: "Cerah Berawan", humidity: 75, wind: 12 },
+    { location: "Makassar",   temperature: 30, condition: "Berawan",        humidity: 70, wind: 8  },
+    { location: "Medan",      temperature: 28, condition: "Hujan Ringan",   humidity: 85, wind: 15 },
+    { location: "Jakarta",    temperature: 31, condition: "Cerah",          humidity: 68, wind: 10 },
+    { location: "Surabaya",   temperature: 33, condition: "Panas",          humidity: 72, wind: 6  },
+    { location: "Bandung",    temperature: 26, condition: "Sejuk",          humidity: 78, wind: 9  },
+  ];
+>>>>>>> origin/calvin
 
   const scrollToArticles = () => {
     articlesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -293,6 +425,7 @@ export function Home() {
     setCurrentPage(1);
   };
 
+<<<<<<< HEAD
   // Client-side multi-category filter on server result (backend only supports 1 tag at a time)
   const filteredArticles = selectedCategories.length > 1
     ? articles.filter((a) => a.category.some((c) => selectedCategories.includes(c)))
@@ -309,6 +442,11 @@ export function Home() {
 
   const handlePageChange = (page: number) => {
     if (page < 1 || page > effectiveTotalPages) return;
+=======
+  const handlePageChange = (page: number) => {
+    const total = Math.max(1, Math.ceil(filteredArticles.length / articlesPerPage));
+    if (page < 1 || page > total) return;
+>>>>>>> origin/calvin
     setCurrentPage(page);
     scrollToArticles();
   };
@@ -320,12 +458,39 @@ export function Home() {
     setCurrentPage(1);
   };
 
+<<<<<<< HEAD
+=======
+  const filteredArticles = mockArticles.filter((article) => {
+    const matchCabang =
+      selectedCabang === "Semua Cabang" || article.cabang === selectedCabang;
+    const matchCategory =
+      selectedCategories.length === 0 ||
+      article.category.some((cat) => selectedCategories.includes(cat));
+    const matchSearch =
+      searchQuery === "" ||
+      article.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      article.summary.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      article.category.some((cat) =>
+        cat.toLowerCase().includes(searchQuery.toLowerCase())
+      ) ||
+      article.cabang.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchCabang && matchCategory && matchSearch;
+  });
+
+  const totalItems = filteredArticles.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / articlesPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * articlesPerPage;
+  const paginatedArticles = filteredArticles.slice(startIndex, startIndex + articlesPerPage);
+
+>>>>>>> origin/calvin
   const activeFilterCount =
     (selectedCabang !== "Semua Cabang" ? 1 : 0) + selectedCategories.length;
 
   return (
     <div className="font-[DM_Sans] bg-[#f9faf7] min-h-screen">
 
+<<<<<<< HEAD
       <DiagonalTop5 topArticles={topArticles} onScrollToArticles={scrollToArticles} />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -334,15 +499,32 @@ export function Home() {
           className="articles-section mb-20 pt-16"
         >
           
+=======
+      <DiagonalTop5 onScrollToArticles={scrollToArticles} />
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <section
+          ref={articlesRef}
+          id="articles"
+          className="articles-section mb-20 scroll-mt-20 pt-16"
+        >
+>>>>>>> origin/calvin
           <div className="text-center mb-10">
             <span className="inline-block bg-[#3A9542] text-white text-xs font-bold tracking-widest uppercase px-3.5 py-1 rounded mb-3.5">
               Konten Terbaru
             </span>
+<<<<<<< HEAD
             <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-[#1a1f1a] mb-3 tracking-tight"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
               Artikel Terbaru
             </h2>
             <p className="text-base text-[#6b7c6b] max-w-2xl mx-auto leading-relaxed" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+=======
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-[#1a1f1a] mb-3 tracking-tight">
+              Artikel Terbaru
+            </h2>
+            <p className="text-base text-[#6b7c6b] max-w-2xl mx-auto leading-relaxed">
+>>>>>>> origin/calvin
               Jelajahi koleksi artikel terbaru kami. Gunakan filter untuk menemukan konten yang
               sesuai dengan kebutuhan Anda
             </p>
@@ -350,10 +532,17 @@ export function Home() {
 
           <div className="rounded-2xl overflow-hidden bg-white border-2 border-[#d4e8d4] shadow-xl">
 
+<<<<<<< HEAD
             {/* WeatherBanner — uses real BMKG data when loaded, own defaults while loading */}
             <WeatherBanner
               selectedCabang={selectedCabang}
               {...(weatherData.length > 0 ? { weatherData } : {})}
+=======
+            {/* WeatherBanner — responsive, auto/static sesuai selectedCabang */}
+            <WeatherBanner
+              weatherData={weatherData}
+              selectedCabang={selectedCabang}
+>>>>>>> origin/calvin
             />
 
             {/* Filter Toggle Bar */}
@@ -365,10 +554,17 @@ export function Home() {
                 <svg className="w-4 h-4 text-[#3A9542] flex-shrink-0" fill="none"
                   stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+<<<<<<< HEAD
                     d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
                 </svg>
                 <span className="text-sm font-bold text-[#1a1f1a]"
                   style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+=======
+                    d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z"/>
+                </svg>
+                <span className="text-sm font-bold text-[#1a1f1a]"
+                  style={{ fontFamily: "'Montserrat', sans-serif" }}>
+>>>>>>> origin/calvin
                   Filter & Pencarian
                 </span>
                 {activeFilterCount > 0 && (
@@ -382,10 +578,17 @@ export function Home() {
                 onClick={() => setIsFilterOpen((prev) => !prev)}
                 className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest px-3 sm:px-4 py-2 rounded-lg border transition-all duration-200"
                 style={{
+<<<<<<< HEAD
                   fontFamily: "'Plus Jakarta Sans', sans-serif",
                   borderColor: isFilterOpen ? "#3A9542" : "#d4e8d4",
                   color: isFilterOpen ? "#3A9542" : "#FFFFFF",
                   background: isFilterOpen ? "rgba(58,149,66,0.07)" : "#3A9542",
+=======
+                  fontFamily: "'Montserrat', sans-serif",
+                  borderColor: isFilterOpen ? "#3A9542" : "#d4e8d4",
+                  color: isFilterOpen ? "#3A9542" : "#6b7c6b",
+                  background: isFilterOpen ? "rgba(58,149,66,0.07)" : "transparent",
+>>>>>>> origin/calvin
                 }}
               >
                 <span className="hidden sm:inline">
@@ -395,22 +598,35 @@ export function Home() {
                   {isFilterOpen ? "Tutup" : "Filter"}
                 </span>
                 <svg
+<<<<<<< HEAD
                   className={`w-3.5 h-3.5 transition-transform duration-300 ${isFilterOpen ? "rotate-180" : "rotate-0"}`}
                   fill="none" stroke="currentColor" viewBox="0 0 24 24"
                 >
                   <path strokeLinecap="round" strokeLinejoin="round"
                     strokeWidth={2.5} d="M19 9l-7 7-7-7" />
+=======
+                  className={`w-3.5 h-3.5 chevron-icon ${isFilterOpen ? "rotated" : ""}`}
+                  fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round"
+                    strokeWidth={2.5} d="M19 9l-7 7-7-7"/>
+>>>>>>> origin/calvin
                 </svg>
               </button>
             </div>
 
             {/* Filter Accordion */}
+<<<<<<< HEAD
             <div 
               className={`transition-all duration-300 ease-in-out overflow-hidden ${
                 isFilterOpen ? "max-h-[1000px] opacity-100 border-b border-[#d4e8d4]" : "max-h-0 opacity-0 border-none"
               }`}
             >
               <div className="p-4 sm:p-6 bg-white">
+=======
+            <div className={`filter-accordion ${isFilterOpen ? "open" : "closed"}`}>
+              <div className="filter-accordion-inner">
+>>>>>>> origin/calvin
                 <FilterSection
                   selectedCabang={selectedCabang}
                   selectedCategories={selectedCategories}
@@ -424,6 +640,7 @@ export function Home() {
               </div>
             </div>
 
+<<<<<<< HEAD
             {/* 2. PERBAIKAN: Membungkus SearchSection dengan <div> yang memiliki ref dan scroll-mt */}
             <div ref={articlesRef} className="scroll-mt-20">
               <SearchSection 
@@ -435,20 +652,38 @@ export function Home() {
             <ArticleResults
               paginatedArticles={paginatedArticles}
               totalItems={effectiveTotalItems}
+=======
+            <SearchSection searchQuery={searchQuery} onSearchChange={handleSearchChange} />
+
+            <ArticleResults
+              paginatedArticles={paginatedArticles}
+              totalItems={totalItems}
+>>>>>>> origin/calvin
               searchQuery={searchQuery}
               selectedCabang={selectedCabang}
               selectedCategories={selectedCategories}
               currentPage={safePage}
+<<<<<<< HEAD
               totalPages={effectiveTotalPages}
+=======
+              totalPages={totalPages}
+>>>>>>> origin/calvin
               onPageChange={handlePageChange}
               onResetFilter={handleResetFilter}
             />
           </div>
         </section>
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/calvin
       </main>
 
       <ScrollToTopButton />
     </div>
   );
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> origin/calvin

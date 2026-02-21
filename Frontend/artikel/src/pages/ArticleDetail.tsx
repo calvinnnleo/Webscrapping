@@ -1,13 +1,19 @@
 import { useParams, useNavigate } from "react-router-dom";
+<<<<<<< HEAD
 import { useEffect, useState, useCallback } from "react";
 import type { Article } from "@/types/Article";
 import { fetchArticleById, fetchArticles, fetchWeatherAll } from "@/services/articleService";
 
+=======
+import { useEffect } from "react";
+import { mockArticles } from "@/constants/mockArticles";
+>>>>>>> origin/calvin
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 import { useArticleScroll } from "./ArticleDetail/hooks";
 import { ARTICLE_CONTENT } from "./ArticleDetail/constants";
 import { InfoBox, AIBox, MetaBar } from "./ArticleDetail/components";
 import { ContentRenderer } from "./ArticleDetail/ContentRenderer";
+<<<<<<< HEAD
 import { RelatedArticles } from "./ArticleDetail/SectionComponents";
 import { WeatherBanner } from "@/components/sections/WeatherBanner"; // Import komponen WeatherBanner
 
@@ -26,11 +32,22 @@ function mapCondition(desc: string | null): string {
 const STYLE = `
   @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap');
   
+=======
+import { WeatherCard, RelatedArticles } from "./ArticleDetail/SectionComponents";
+
+const STYLE = `
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;700&display=swap');
+  .display-font { font-family: 'Playfair Display', serif; }
+>>>>>>> origin/calvin
   .ai-box::before { content: ''; position: absolute; top: -40px; right: -40px; width: 180px; height: 180px; border-radius: 50%; background: rgba(255,255,255,0.04); }
   .ai-box::after { content: ''; position: absolute; bottom: -60px; left: 40px; width: 260px; height: 260px; border-radius: 50%; background: rgba(255,255,255,0.03); }
   .section-heading::before { content: ''; display: inline-block; width: 5px; height: 1.2em; background: #3A9542; margin-right: 14px; vertical-align: middle; border-radius: 2px; }
   .bullet-item::before { content: '▶'; color: #3A9542; font-size: 10px; margin-right: 12px; flex-shrink: 0; margin-top: 5px; }
   .category-badge { clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%); }
+<<<<<<< HEAD
+=======
+  .weather-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"); }
+>>>>>>> origin/calvin
   #main-navbar { transition: transform 0.3s ease, opacity 0.3s ease; }
   .sticky-nav { transition: box-shadow 0.3s ease, border-color 0.3s ease; }
   .sticky-nav.scrolled { box-shadow: 0 4px 24px rgba(58, 149, 66, 0.15); border-bottom: 1px solid #d4e8d4; }
@@ -38,10 +55,14 @@ const STYLE = `
 `;
 
 const NotFound = ({ navigate }: { navigate: (path: string) => void }) => (
+<<<<<<< HEAD
   <div 
     className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#3A9542] to-[#2a7030]"
     style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
   >
+=======
+  <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#3A9542] to-[#2a7030]">
+>>>>>>> origin/calvin
     <div className="text-center text-white px-8 py-16 border-4 border-white/30 bg-white/10 backdrop-blur-sm">
       <p className="text-8xl mb-6">🌿</p>
       <h1 className="text-4xl font-black mb-4 uppercase tracking-widest">Artikel Tidak Ditemukan</h1>
@@ -56,25 +77,33 @@ const NotFound = ({ navigate }: { navigate: (path: string) => void }) => (
   </div>
 );
 
+<<<<<<< HEAD
 // Tipe data untuk cuaca
 type WeatherEntry = { location: string; temperature: number; condition: string; humidity: number; wind: number };
 
+=======
+>>>>>>> origin/calvin
 export function ArticleDetail() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { isScrolled } = useArticleScroll();
 
+<<<<<<< HEAD
   const [article, setArticle] = useState<Article | undefined>(undefined);
   const [relatedArticles, setRelatedArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
   
   // State untuk data cuaca
   const [weatherData, setWeatherData] = useState<WeatherEntry[]>([]);
+=======
+  const article = mockArticles.find((a) => a.slug === slug);
+>>>>>>> origin/calvin
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [slug]);
 
+<<<<<<< HEAD
   const loadArticle = useCallback(async () => {
     if (!slug) {
       setLoading(false);
@@ -134,11 +163,19 @@ export function ArticleDetail() {
     );
   }
 
+=======
+>>>>>>> origin/calvin
   if (!article) {
     return <NotFound navigate={navigate} />;
   }
 
+<<<<<<< HEAD
   const relatedArticlesFallback = relatedArticles;
+=======
+  const relatedArticles = mockArticles
+    .filter((a) => a.cabang === article.cabang && a.slug !== article.slug)
+    .slice(0, 3);
+>>>>>>> origin/calvin
 
   const infoItems = [
     { label: "Cabang", value: article.cabang },
@@ -155,6 +192,7 @@ export function ArticleDetail() {
   ];
 
   return (
+<<<<<<< HEAD
     <div 
       className="min-h-screen bg-[#f9faf7]" 
       style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
@@ -164,6 +202,12 @@ export function ArticleDetail() {
       <nav 
         className={`sticky-nav sticky top-0 z-50 bg-[#f9faf7] ${isScrolled ? "scrolled" : ""}`}
       >
+=======
+    <div className="font-[DM_Sans] min-h-screen bg-[#f9faf7]">
+      <style>{STYLE}</style>
+
+      <nav className={`sticky-nav sticky top-0 z-50 bg-white ${isScrolled ? "scrolled" : ""}`}>
+>>>>>>> origin/calvin
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center gap-6">
           <button
             onClick={() => navigate("/", { state: { scrollToSection: "articles" } })}
@@ -187,7 +231,11 @@ export function ArticleDetail() {
 
         <div className="flex gap-5 mb-10">
           <div className="w-1.5 flex-shrink-0 mt-2 bg-gradient-to-b from-[#3A9542] to-[#5cb85c] rounded" style={{ minHeight: "80px" }} />
+<<<<<<< HEAD
           <h1 className="text-5xl md:text-6xl font-black leading-[1.1] tracking-tight text-[#1a1f1a]">
+=======
+          <h1 className="text-5xl md:text-6xl font-black leading-[1.1] tracking-tight text-[#1a1f1a] display-font">
+>>>>>>> origin/calvin
             {article.title}
           </h1>
         </div>
@@ -200,7 +248,11 @@ export function ArticleDetail() {
           <span className="tag-strip inline-block bg-[#3A9542] text-white px-3 py-0.5 text-xs font-bold tracking-widest uppercase mb-3">
             Konten Pilihan
           </span>
+<<<<<<< HEAD
           <h2 className="text-4xl font-black mb-3 uppercase tracking-tight text-[#1a1f1a]">
+=======
+          <h2 className="text-4xl font-black mb-3 uppercase tracking-tight display-font text-[#1a1f1a]">
+>>>>>>> origin/calvin
             Informasi Terkait
           </h2>
           <p className="text-lg font-normal text-[#6b7c6b]">
@@ -209,6 +261,7 @@ export function ArticleDetail() {
           </p>
         </div>
 
+<<<<<<< HEAD
         {/* MENGGUNAKAN WEATHER BANNER DARI HOME */}
         <div className="rounded-2xl overflow-hidden bg-white border-2 border-[#d4e8d4] shadow-xl mb-12">
           <WeatherBanner
@@ -218,6 +271,10 @@ export function ArticleDetail() {
         </div>
 
         <RelatedArticles articles={relatedArticlesFallback} cabang={article.cabang} />
+=======
+        <WeatherCard cabang={article.cabang} />
+        <RelatedArticles articles={relatedArticles} cabang={article.cabang} />
+>>>>>>> origin/calvin
 
         <div className="text-center mt-16 pt-10 border-t-[3px] border-[#e8f5e9]">
           <button
@@ -232,4 +289,9 @@ export function ArticleDetail() {
       <ScrollToTopButton />
     </div>
   );
+<<<<<<< HEAD
 }
+=======
+}
+
+>>>>>>> origin/calvin

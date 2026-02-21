@@ -61,12 +61,20 @@ export function ArticleResults({
     <div className="bg-white px-6 md:px-10 py-6 md:py-8">
       {/* INFO HASIL FILTER */}
       <div className="mb-6">
+<<<<<<< HEAD
         <p className="text-sm md:text-lg font-semibold text-black tracking-tight " style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+=======
+        <p className="text-sm md:text-lg font-semibold text-gray-700">
+>>>>>>> origin/calvin
           Menampilkan {paginatedArticles.length} dari {totalItems} artikel
           {searchQuery && ` | Pencarian: "${searchQuery}"`}
           {selectedCabang !== "Semua Cabang" && ` | Cabang: ${selectedCabang}`}
           {selectedCategories.length > 0 &&
+<<<<<<< HEAD
             ` | Kategori: ${ selectedCategories.join(", ")}`}
+=======
+            ` | Kategori: ${selectedCategories.join(", ")}`}
+>>>>>>> origin/calvin
         </p>
       </div>
 

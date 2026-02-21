@@ -32,6 +32,7 @@ BRANCH_CITY_MAP = {
 }
 
 
+<<<<<<< HEAD
 @router.get("/alerts/nowcast")
 async def get_weather_alerts():
     """
@@ -77,6 +78,8 @@ async def get_weather_alerts():
         )
 
 
+=======
+>>>>>>> origin/calvin
 @router.get("/{branch_id}", response_model=WeatherResponse)
 async def get_weather_for_branch(branch_id: str):
     """
