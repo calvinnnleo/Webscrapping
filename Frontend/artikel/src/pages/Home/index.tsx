@@ -157,7 +157,7 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
                   </div>
 
                   <div className="flex flex-wrap justify-center gap-1" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-                    {article.category.slice(0, 2).map((cat, idx) => (
+                    {article.category.slice(0, 2).map((cat: string, idx: number) => (
                       <span
                         key={idx}
                         className="px-2 py-0.5 text-[8px] font-bold uppercase border text-white rounded-sm bg-green-800"
@@ -242,7 +242,7 @@ export function Home() {
       .then((list) => {
         if (!list || list.length === 0) return; // keep defaults
         setWeatherData(
-          list.map((w) => ({
+          list.map((w: any) => ({
             location: w.city || w.branch_id,
             temperature: w.temperature ?? 30,
             condition: mapCondition(w.weather_desc),
@@ -272,8 +272,8 @@ export function Home() {
   };
 
   const handleCategoryToggle = (category: string) => {
-    setSelectedCategories((prev) =>
-      prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]
+    setSelectedCategories((prev: string[]) =>
+      prev.includes(category) ? prev.filter((c: string) => c !== category) : [...prev, category]
     );
     setCurrentPage(1);
   };
@@ -295,7 +295,7 @@ export function Home() {
 
   // Client-side multi-category filter on server result (backend only supports 1 tag at a time)
   const filteredArticles = selectedCategories.length > 1
-    ? articles.filter((a) => a.category.some((c) => selectedCategories.includes(c)))
+    ? articles.filter((a: Article) => a.category.some((c: string) => selectedCategories.includes(c)))
     : articles;
 
   const effectiveTotalItems = selectedCategories.length > 1 ? filteredArticles.length : totalItems;
@@ -333,7 +333,7 @@ export function Home() {
           id="articles"
           className="articles-section mb-20 pt-16"
         >
-          
+
           <div className="text-center mb-10">
             <span className="inline-block bg-[#3A9542] text-white text-xs font-bold tracking-widest uppercase px-3.5 py-1 rounded mb-3.5">
               Konten Terbaru
@@ -405,10 +405,9 @@ export function Home() {
             </div>
 
             {/* Filter Accordion */}
-            <div 
-              className={`transition-all duration-300 ease-in-out overflow-hidden ${
-                isFilterOpen ? "max-h-[1000px] opacity-100 border-b border-[#d4e8d4]" : "max-h-0 opacity-0 border-none"
-              }`}
+            <div
+              className={`transition-all duration-300 ease-in-out overflow-hidden ${isFilterOpen ? "max-h-[1000px] opacity-100 border-b border-[#d4e8d4]" : "max-h-0 opacity-0 border-none"
+                }`}
             >
               <div className="p-4 sm:p-6 bg-white">
                 <FilterSection
@@ -426,9 +425,9 @@ export function Home() {
 
             {/* 2. PERBAIKAN: Membungkus SearchSection dengan <div> yang memiliki ref dan scroll-mt */}
             <div ref={articlesRef} className="scroll-mt-20">
-              <SearchSection 
-                searchQuery={searchQuery} 
-                onSearchChange={handleSearchChange} 
+              <SearchSection
+                searchQuery={searchQuery}
+                onSearchChange={handleSearchChange}
               />
             </div>
 

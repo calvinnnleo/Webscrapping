@@ -2,6 +2,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
 import type { Article } from "@/types/Article";
 import { fetchArticleById, fetchArticles, fetchWeatherAll } from "@/services/articleService";
+import { saveViewHistory } from "@/utils/history";
 
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 import { useArticleScroll } from "./hooks";
@@ -9,7 +10,7 @@ import { ARTICLE_CONTENT } from "./constants";
 import { InfoBox, AIBox, MetaBar } from "./components";
 import { ContentRenderer } from "./ContentRenderer";
 import { RelatedArticles } from "./SectionComponents";
-import { WeatherBanner } from "@/components/sections/WeatherBanner"; // Import komponen WeatherBanner
+import { WeatherBanner } from "@/components/sections/WeatherBanner";
 
 /** Fungsi untuk mapping deskripsi cuaca dari BMKG */
 function mapCondition(desc: string | null): string {
@@ -94,6 +95,7 @@ export function ArticleDetail() {
       const art = await fetchArticleById(id);
       setArticle(art ?? undefined);
       if (art) {
+        saveViewHistory(art.id);
         const res = await fetchArticles({ pageSize: 6, branchId: art.cabang });
         setRelatedArticles(res.articles.filter((a) => a.id !== art.id).slice(0, 3));
       }
