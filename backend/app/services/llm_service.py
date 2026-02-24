@@ -146,6 +146,20 @@ class GrokProvider(BaseLLMProvider):
             raise
 
 
+class DummyProvider(BaseLLMProvider):
+    """Fallback provider when no API keys are configured."""
+    
+    async def generate(self, prompt: str, max_tokens: int = 500) -> LLMResponse:
+        """Return a dummy response."""
+        return LLMResponse(
+            content='{\n  "summary": "Ringkasan otomatis (Dummy Mode - Tidak ada API Key LLM yang dikonfigurasi). Silakan tambahkan GEMINI_API_KEY atau GROK_API_KEY di .env untuk menggunakan fitur AI.",\n  "key_points": ["Poin dummy 1", "Poin dummy 2"],\n  "tags": ["General"]\n}',
+            prompt_tokens=0,
+            completion_tokens=0,
+            total_tokens=0,
+            model="dummy-model",
+        )
+
+
 class LLMService:
     """
     LLM Service for article summarization and classification.
@@ -218,7 +232,8 @@ Hanya sertakan tags yang relevan dari pilihan: Weather, Industry, Policy, Econom
             if available:
                 name = available[0]
             else:
-                raise ValueError("No LLM providers available")
+                logger.warning("No LLM providers available, using DummyProvider")
+                return DummyProvider()
         
         return self.providers[name]
     
