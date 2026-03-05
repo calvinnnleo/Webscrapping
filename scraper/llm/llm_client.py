@@ -327,15 +327,14 @@ class GeminiProvider(LLMProvider):
 
 class GroqProvider(LLMProvider):
     """
-    Groq (GroqCloud) provider with Llama models.
+    Groq (GroqCloud) provider.
     Uses OpenAI-compatible API.
     
     Models:
-    - llama-3.1-8b-instant: Fast, cheap (default)
-    - llama-3.3-70b-versatile: Higher quality (fallback)
+    - openai/gpt-oss-20b: Default model
     """
     
-    def __init__(self, model: str = "llama-3.1-8b-instant"):
+    def __init__(self, model: str = "openai/gpt-oss-20b"):
         super().__init__(f"Groq/{model}", rpm_limit=30)
         if not GROQ_API_KEY:
             raise RuntimeError("GROQ_API_KEY not found")
@@ -441,16 +440,13 @@ class MultiProviderLLM:
         self.last_used_provider: Optional[str] = None
         
         # Default provider order
-        provider_names = providers or ["kobold", "groq-8b", "gemini", "groq-70b"]
+        provider_names = providers or ["kobold", "groq", "gemini"]
         
         for name in provider_names:
             try:
-                if name.lower() == "groq-8b":
-                    self.providers.append(GroqProvider("llama-3.1-8b-instant"))
-                    print(f"  [LLM] Groq 8B initialized")
-                elif name.lower() == "groq-70b":
-                    self.providers.append(GroqProvider("llama-3.3-70b-versatile"))
-                    print(f"  [LLM] Groq 70B initialized")
+                if name.lower() in ("groq", "groq-8b", "groq-70b"):
+                    self.providers.append(GroqProvider("openai/gpt-oss-20b"))
+                    print(f"  [LLM] Groq (gpt-oss-20b) initialized")
                 elif name.lower() == "gemini":
                     self.providers.append(GeminiProvider())
                     print(f"  [LLM] Gemini initialized")
