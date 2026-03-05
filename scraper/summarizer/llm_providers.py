@@ -197,22 +197,22 @@ class GeminiProvider(LLMProvider):
             self.client.close()
 
 
-class GrokProvider(LLMProvider):
-    """xAI Grok API provider (OpenAI-compatible endpoint)."""
+class GroqProvider(LLMProvider):
+    """GroqCloud API provider (OpenAI-compatible endpoint with Llama models)."""
 
-    BASE_URL = "https://api.x.ai/v1/chat/completions"
+    BASE_URL = "https://api.groq.com/openai/v1/chat/completions"
 
     def __init__(
         self,
         api_key: Optional[str] = None,
-        model: str = "grok-3-mini-fast",
+        model: str = "llama-3.1-8b-instant",
         max_tokens: int = 2048,
         temperature: float = 0.3,
         requests_per_minute: int = 30,
     ):
-        api_key = api_key or os.getenv("GROK_API_KEY", "")
+        api_key = api_key or os.getenv("GROQ_API_KEY", "")
         if not api_key:
-            raise LLMError("GROK_API_KEY not set")
+            raise LLMError("GROQ_API_KEY not set")
         super().__init__(api_key, model, max_tokens, temperature, requests_per_minute)
         self.client = httpx.Client(timeout=60.0)
 
@@ -222,7 +222,7 @@ class GrokProvider(LLMProvider):
         retry=retry_if_exception_type((LLMRateLimitError, httpx.TimeoutException)),
     )
     def generate(self, prompt: str, system_prompt: Optional[str] = None) -> str:
-        """Generate text using Grok API (OpenAI-compatible)."""
+        """Generate text using Groq API (OpenAI-compatible)."""
         self._rate_limit_wait()
 
         messages = []
@@ -247,16 +247,16 @@ class GrokProvider(LLMProvider):
             resp = self.client.post(self.BASE_URL, json=payload, headers=headers)
 
             if resp.status_code == 429:
-                logger.warning("Grok rate limit hit, will retry")
+                logger.warning("Groq rate limit hit, will retry")
                 raise LLMRateLimitError("Rate limit exceeded")
             if resp.status_code != 200:
-                raise LLMError(f"Grok API error {resp.status_code}: {resp.text[:300]}")
+                raise LLMError(f"Groq API error {resp.status_code}: {resp.text[:300]}")
 
             data = resp.json()
             return data["choices"][0]["message"]["content"]
 
         except httpx.TimeoutException:
-            logger.warning("Grok request timed out, will retry")
+            logger.warning("Groq request timed out, will retry")
             raise
 
     def __del__(self):
@@ -268,12 +268,12 @@ class GrokProvider(LLMProvider):
 
 PROVIDERS = {
     "gemini": GeminiProvider,
-    "grok": GrokProvider,
+    "groq": GroqProvider,
 }
 
 
 def get_provider(
-    provider_name: str = "gemini",
+    provider_name: str = "groq",
     api_key: Optional[str] = None,
     model: Optional[str] = None,
     **kwargs,
@@ -282,7 +282,7 @@ def get_provider(
     Factory function to create an LLM provider.
 
     Args:
-        provider_name: "gemini" or "grok"
+        provider_name: "gemini" or "groq"
         api_key: API key (or reads from env)
         model: Model name override
         **kwargs: Additional provider-specific args

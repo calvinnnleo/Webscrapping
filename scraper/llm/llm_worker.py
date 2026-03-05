@@ -1,8 +1,11 @@
 """
 LLM Worker - Processes articles from PostgreSQL database using LLM classification.
+Respects token quota: stops processing when budget is exhausted (but finishes
+the article currently in-flight).
 """
 
 from .classifier import classify_article, QuotaExhaustedError
+from .llm_client import get_quota_manager
 from .db import (
     get_session,
     get_pending_articles,
@@ -17,6 +20,11 @@ def run_llm(batch_size: int = 10, verbose: bool = True) -> int:
     """
     Process pending articles from the database using LLM classification.
     
+    Quota logic:
+      - Before each NEW article, check if token quota allows it.
+      - If quota is exhausted, stop picking new articles.
+      - An article already in-flight will finish before the worker stops.
+    
     Args:
         batch_size: Number of articles to process in one batch
         verbose: Whether to print progress information
@@ -25,6 +33,7 @@ def run_llm(batch_size: int = 10, verbose: bool = True) -> int:
         Number of articles processed
     """
     session = get_session()
+    quota = get_quota_manager()
     
     try:
         num_pending = get_pending_count(session)
@@ -47,13 +56,27 @@ def run_llm(batch_size: int = 10, verbose: bool = True) -> int:
         session.commit()
         
         if verbose:
-            print(f"Found {len(articles)} articles to process. (Total Pending: {num_pending})\n")
+            status = quota.get_status()
+            print(f"Found {len(articles)} articles to process. (Total Pending: {num_pending})")
+            print(f"Quota: {status['used']}/{status['limit']} tokens used (resets {status['reset_at']})\n")
         
         processed = 0
         failed = 0
         
         for idx, article in enumerate(articles, 1):
             article_id = article["id"]
+            
+            # ── Quota gate: do NOT start a new article if budget is spent ──
+            if not quota.can_start_article():
+                if verbose:
+                    qs = quota.get_status()
+                    print(f"\n[QUOTA] Token limit reached ({qs['used']}/{qs['limit']}). "
+                          f"Stopping — will resume next cycle.")
+                # Revert remaining articles back to pending
+                remaining_ids = [a["id"] for a in articles[idx - 1:]]
+                _revert_to_pending(session, remaining_ids)
+                session.commit()
+                break
             
             try:
                 # Run LLM classification (with URL for caching)
@@ -172,4 +195,17 @@ def run_llm(batch_size: int = 10, verbose: bool = True) -> int:
         session.close()
 
 
-
+def _revert_to_pending(session, article_ids: list[int]) -> None:
+    """Revert articles from 'processing' back to 'pending' when quota stops us."""
+    if not article_ids:
+        return
+    from sqlalchemy import text
+    from datetime import datetime
+    session.execute(
+        text("""
+            UPDATE articles
+            SET summary_status = 'pending', updated_at = :now
+            WHERE id = ANY(:ids) AND summary_status = 'processing'
+        """),
+        {"ids": article_ids, "now": datetime.utcnow()},
+    )

@@ -1,18 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
-  LineChart,
-  Line,
-  BarChart,
-  Bar,
-  AreaChart,
-  Area,
   PieChart,
   Pie,
   Cell,
-  XAxis,
-  YAxis,
-  CartesianGrid,
   Tooltip,
   Legend,
   ResponsiveContainer,
@@ -21,102 +12,46 @@ import { StatCard } from "@/components/analytics/StatCard";
 import { ActivityLogTable } from "@/components/analytics/ActivityLogTable";
 import { FullActivityLog } from "@/components/analytics/FullActivityLog";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
-import type { TimeRange, UsageStats, ActivityLog, TokenUsage } from "@/types/analytics";
+import type { ActivityLog } from "@/types/analytics";
 
 import {
   fetchDashboardStats,
   fetchActivityLogs,
   fetchRunStats,
-  runStatsToTokenUsage,
+  fetchLLMQuota,
   type DashboardStats,
   type BackendRunStats,
+  type LLMQuota,
 } from "@/services/analyticsService";
-
-// Fallback mock generators
-import {
-  generateMockTokenUsage,
-  generateMockActivityLogs,
-} from "@/constants/mockAnalytics";
-
-interface PayloadItem {
-  color?: string;
-  name?: string;
-  value?: number;
-}
-
-interface CustomTooltipProps {
-  active?: boolean;
-  payload?: PayloadItem[];
-  label?: string | number;
-}
-
-const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
-  if (active && payload && payload.length) {
-    return (
-      <div className="bg-white border-2 rounded-lg p-4 shadow-lg">
-        <p className="font-semibold mb-2">{label}</p>
-        {payload.map((entry: PayloadItem, index: number) => (
-          <p key={index} style={{ color: entry.color }} className="text-sm">
-            {entry.name}: {entry.value?.toLocaleString()}
-          </p>
-        ))}
-      </div>
-    );
-  }
-  return null;
-};
 
 const PIE_COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6"];
 
 export function Analytics() {
-  const [timeRange, setTimeRange] = useState<TimeRange>("daily");
-
-  // Real data states
+  // Real data states — all connected to backend
   const [dashStats, setDashStats] = useState<DashboardStats | null>(null);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [runStats, setRunStats] = useState<BackendRunStats[]>([]);
-  const [tokenData, setTokenData] = useState<TokenUsage[]>([]);
+  const [llmQuota, setLlmQuota] = useState<LLMQuota | null>(null);
   const [loading, setLoading] = useState(true);
-  const [usingMock, setUsingMock] = useState(false);
 
   // Load data from backend
+  // Endpoints: /logs/stats/summary, /api/summaries/stats, /branches, /logs, /logs/runs, /api/llm/quota
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [stats, logs, runs] = await Promise.all([
+      const [stats, logs, runs, quota] = await Promise.all([
         fetchDashboardStats(),
         fetchActivityLogs(200),
         fetchRunStats(100),
+        fetchLLMQuota().catch(() => null),
       ]);
 
       setDashStats(stats);
       setActivityLogs(logs);
       setRunStats(runs);
-      setTokenData(runStatsToTokenUsage(runs));
-      setUsingMock(false);
+      setLlmQuota(quota);
     } catch (err) {
-      console.warn("Analytics API unavailable, using mock data", err);
-
-      // Fallback: use mock data
-      setDashStats({
-        totalArticles: 737,
-        totalRuns: 12,
-        completedRuns: 10,
-        failedRuns: 2,
-        successRate: 83.3,
-        totalErrors: 5,
-        summaryPending: 500,
-        summaryDone: 200,
-        summaryFailed: 37,
-        articlesByBranch: [
-          { branch: "Balikpapan", count: 350 },
-          { branch: "Makassar", count: 200 },
-          { branch: "Medan", count: 187 },
-        ],
-      });
-      setActivityLogs(generateMockActivityLogs(200));
-      setTokenData(generateMockTokenUsage());
-      setUsingMock(true);
+      console.error("Analytics API error:", err);
     } finally {
       setLoading(false);
     }
@@ -125,107 +60,6 @@ export function Analytics() {
   useEffect(() => {
     loadData();
   }, [loadData]);
-
-  // Use real token data if we have runs, otherwise fallback
-  const chartSource = tokenData.length > 0 ? tokenData : generateMockTokenUsage();
-
-  // Filter chart data by time range
-  const filteredData = useMemo(() => {
-    const today = new Date();
-    const startDate = new Date();
-
-    switch (timeRange) {
-      case "daily":
-        startDate.setDate(today.getDate() - 30);
-        break;
-      case "weekly":
-        startDate.setDate(today.getDate() - 90);
-        return (chartSource
-          .filter((d: TokenUsage) => new Date(d.date) >= startDate)
-          .reduce((acc: TokenUsage[], curr: TokenUsage, index: number) => {
-            const weekIndex = Math.floor(index / 7);
-            if (!acc[weekIndex]) {
-              acc[weekIndex] = {
-                date: `Week ${weekIndex + 1}`,
-                tokens: 0,
-                cost: 0,
-                requests: 0,
-              };
-            }
-            acc[weekIndex].tokens += curr.tokens;
-            acc[weekIndex].cost += curr.cost;
-            acc[weekIndex].requests += curr.requests;
-            return acc;
-          }, []) as TokenUsage[]);
-      case "monthly":
-        startDate.setMonth(today.getMonth() - 12);
-        return chartSource
-          .filter((d: TokenUsage) => new Date(d.date) >= startDate)
-          .reduce((acc: TokenUsage[], curr: TokenUsage) => {
-            const month = new Date(curr.date).toLocaleDateString("id-ID", {
-              year: "numeric",
-              month: "short",
-            });
-            const existing = acc.find((item: TokenUsage) => item.date === month);
-            if (existing) {
-              existing.tokens += curr.tokens;
-              existing.cost += curr.cost;
-              existing.requests += curr.requests;
-            } else {
-              acc.push({
-                date: month,
-                tokens: curr.tokens,
-                cost: curr.cost,
-                requests: curr.requests,
-              });
-            }
-            return acc;
-          }, []);
-      case "yearly":
-        return chartSource.reduce((acc: TokenUsage[], curr: TokenUsage) => {
-          const year = new Date(curr.date).getFullYear().toString();
-          const existing = acc.find((item: TokenUsage) => item.date === year);
-          if (existing) {
-            existing.tokens += curr.tokens;
-            existing.cost += curr.cost;
-            existing.requests += curr.requests;
-          } else {
-            acc.push({
-              date: year,
-              tokens: curr.tokens,
-              cost: curr.cost,
-              requests: curr.requests,
-            });
-          }
-          return acc;
-        }, []);
-      default:
-        startDate.setDate(today.getDate() - 30);
-    }
-
-    return chartSource.filter((d: TokenUsage) => new Date(d.date) >= startDate);
-  }, [timeRange, chartSource]);
-
-  // Compute chart stats
-  const stats: UsageStats = useMemo(() => {
-    const totalTokens = filteredData.reduce((sum: number, d: TokenUsage) => sum + d.tokens, 0);
-    const totalCost = filteredData.reduce((sum: number, d: TokenUsage) => sum + d.cost, 0);
-    const totalRequests = filteredData.reduce((sum: number, d: TokenUsage) => sum + d.requests, 0);
-
-    return {
-      totalTokens,
-      totalCost,
-      totalRequests,
-      avgTokensPerRequest: totalRequests > 0 ? totalTokens / totalRequests : 0,
-    };
-  }, [filteredData]);
-
-  const timeRangeButtons: { value: TimeRange; label: string }[] = [
-    { value: "daily", label: "Harian" },
-    { value: "weekly", label: "Mingguan" },
-    { value: "monthly", label: "Bulanan" },
-    { value: "yearly", label: "Tahunan" },
-  ];
 
   // Recent logs for the small table
   const recentLogs = activityLogs.slice(0, 5);
@@ -241,23 +75,17 @@ export function Analytics() {
               Monitoring scraping, LLM summarization, dan aktivitas sistem
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            {usingMock && (
-              <span className="text-xs text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
-                Data contoh
-              </span>
-            )}
-            <button
-              onClick={loadData}
-              disabled={loading}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-all"
-            >
-              {loading ? "Loading..." : "🔄 Refresh"}
-            </button>
-          </div>
+          <button
+            onClick={loadData}
+            disabled={loading}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-all"
+          >
+            {loading ? "Loading..." : "Refresh"}
+          </button>
         </div>
 
         {/* ============ OVERVIEW STAT CARDS ============ */}
+        {/* Source: /logs/stats/summary + /api/summaries/stats */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <StatCard
             title="Total Artikel"
@@ -305,9 +133,10 @@ export function Analytics() {
           />
         </div>
 
-        {/* ============ ARTICLES BY BRANCH (Pie) + SUMMARY STATUS ============ */}
+        {/* ============ ARTICLES BY BRANCH (Pie) + SUMMARY STATUS + LLM QUOTA ============ */}
+        {/* Source: /branches + /api/summaries/stats + /api/llm/quota */}
         {dashStats && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
             {/* Articles by Branch */}
             <div className="bg-white border rounded-xl p-6 shadow-sm">
               <h3 className="text-xl font-bold mb-4">Artikel per Cabang</h3>
@@ -340,7 +169,6 @@ export function Analytics() {
             <div className="bg-white border rounded-xl p-6 shadow-sm">
               <h3 className="text-xl font-bold mb-4">Status LLM Summary</h3>
               <div className="space-y-6">
-                {/* Progress Bar */}
                 <div>
                   <div className="flex justify-between text-sm mb-2">
                     <span className="font-medium">Selesai</span>
@@ -378,168 +206,52 @@ export function Analytics() {
                   </div>
                 </div>
 
-                {/* Summary Info */}
                 <div className="pt-4 border-t text-sm text-gray-600 space-y-1">
                   <p>Total artikel di DB: <span className="font-bold">{dashStats.totalArticles.toLocaleString()}</span></p>
-                  <p>Provider LLM: <span className="font-bold">Gemini / Grok</span></p>
+                  <p>Provider LLM: <span className="font-bold">Gemini / Groq</span></p>
+                </div>
+              </div>
+            </div>
+
+            {/* LLM Quota */}
+            <div className="bg-white border rounded-xl p-6 shadow-sm">
+              <h3 className="text-xl font-bold mb-4"> LLM Token Quota</h3>
+              <div className="space-y-6">
+                <div>
+                  <div className="flex justify-between text-sm mb-2">
+                    <span className="font-medium">Terpakai</span>
+                    <span className="font-bold text-blue-600">
+                      {llmQuota?.used.toLocaleString() || 0} / {llmQuota?.limit.toLocaleString() || "—"}
+                    </span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-4">
+                    <div
+                      className={`h-4 rounded-full transition-all ${!llmQuota ? "bg-gray-400" :
+                        (llmQuota.used / llmQuota.limit) > 0.9 ? "bg-red-500" :
+                          (llmQuota.used / llmQuota.limit) > 0.7 ? "bg-yellow-500" :
+                            "bg-blue-500"
+                        }`}
+                      style={{ width: `${llmQuota ? Math.min((llmQuota.used / llmQuota.limit) * 100, 100) : 0}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t text-sm text-gray-600 space-y-1">
+                  <p>Sisa Kuota: <span className="font-bold text-green-600">
+                    {llmQuota?.remaining.toLocaleString() || "—"}
+                  </span> tokens</p>
+                  <p>Siklus Reset: <span className="font-bold">{llmQuota?.cycle_days || 0} Hari</span></p>
+                  <p className="text-xs text-gray-400 mt-2">
+                    Reset berikutnya: {llmQuota ? new Date(llmQuota.reset_at).toLocaleString('id-ID') : "—"}
+                  </p>
                 </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* ============ TIME RANGE SELECTOR ============ */}
-        <div className="bg-white border rounded-xl p-6 mb-8 shadow-sm">
-          <div className="flex flex-wrap gap-3">
-            {timeRangeButtons.map((btn) => (
-              <button
-                key={btn.value}
-                onClick={() => setTimeRange(btn.value)}
-                className={`px-6 py-3 rounded-lg font-semibold transition-all ${timeRange === btn.value
-                  ? "bg-blue-600 text-white shadow-md"
-                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                  }`}
-              >
-                {btn.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* ============ CHART STAT CARDS ============ */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <StatCard
-            title="Artikel Scraped"
-            value={stats.totalTokens.toLocaleString()}
-            subtitle={`Periode: ${timeRangeButtons.find((b) => b.value === timeRange)?.label}`}
-            icon={
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-            }
-          />
-
-          <StatCard
-            title="Runtime (menit)"
-            value={stats.totalCost.toFixed(1)}
-            subtitle="Total durasi scraping"
-            icon={
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            }
-          />
-
-          <StatCard
-            title="Total Runs"
-            value={stats.totalRequests.toLocaleString()}
-            subtitle="Scrape executions"
-            icon={
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-              </svg>
-            }
-          />
-
-          <StatCard
-            title="Avg Artikel/Run"
-            value={Math.round(stats.avgTokensPerRequest).toLocaleString()}
-            subtitle="Rata-rata efisiensi"
-            icon={
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-              </svg>
-            }
-          />
-        </div>
-
-        {/* ============ CHARTS ============ */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-          {/* Articles Scraped Line Chart */}
-          <div className="bg-white border rounded-xl p-6 shadow-sm">
-            <h3 className="text-xl font-bold mb-4">Artikel Scraped</h3>
-            <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={filteredData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fontSize: 12 }}
-                  angle={-45}
-                  textAnchor="end"
-                  height={80}
-                />
-                <YAxis />
-                <Tooltip content={<CustomTooltip />} />
-                <Legend />
-                <Line
-                  type="monotone"
-                  dataKey="tokens"
-                  stroke="#3b82f6"
-                  strokeWidth={2}
-                  dot={{ r: 3 }}
-                  name="Artikel"
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-
-          {/* Runtime Bar Chart */}
-          <div className="bg-white border rounded-xl p-6 shadow-sm">
-            <h3 className="text-xl font-bold mb-4">Runtime Scraping (menit)</h3>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={filteredData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fontSize: 12 }}
-                  angle={-45}
-                  textAnchor="end"
-                  height={80}
-                />
-                <YAxis />
-                <Tooltip content={<CustomTooltip />} />
-                <Legend />
-                <Bar dataKey="cost" fill="#10b981" name="Runtime (min)" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-
-          {/* Runs Area Chart */}
-          <div className="bg-white border rounded-xl p-6 shadow-sm lg:col-span-2">
-            <h3 className="text-xl font-bold mb-4">Jumlah Scrape Runs</h3>
-            <ResponsiveContainer width="100%" height={300}>
-              <AreaChart data={filteredData}>
-                <defs>
-                  <linearGradient id="colorRequests" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.8} />
-                    <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fontSize: 12 }}
-                  angle={-45}
-                  textAnchor="end"
-                  height={80}
-                />
-                <YAxis />
-                <Tooltip content={<CustomTooltip />} />
-                <Legend />
-                <Area
-                  type="monotone"
-                  dataKey="requests"
-                  stroke="#8b5cf6"
-                  fillOpacity={1}
-                  fill="url(#colorRequests)"
-                  name="Runs"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
         {/* ============ SCRAPE RUN HISTORY TABLE ============ */}
+        {/* Source: /logs/runs */}
         {runStats.length > 0 && (
           <div className="bg-white border rounded-xl shadow-sm overflow-hidden mb-8">
             <div className="p-6 border-b">
@@ -591,6 +303,7 @@ export function Analytics() {
         )}
 
         {/* ============ ACTIVITY LOGS ============ */}
+        {/* Source: /logs */}
         <div className="mb-8">
           <ActivityLogTable logs={recentLogs} />
         </div>
@@ -601,6 +314,6 @@ export function Analytics() {
 
         <ScrollToTopButton />
       </div>
-    </div>
+    </div >
   );
 }

@@ -116,13 +116,35 @@ def trigger_summary(
 @router.get("/summaries/stats")
 def get_summary_stats():
     """Get summary statistics: how many articles pending, done, failed."""
-    repo = _get_article_repo()
-    stats = repo.get_statistics()
-    return {
-        "summary_status": stats.get("summary_status", {}),
-        "scrape_status": stats.get("scrape_status", {}),
-        "total_articles": stats.get("total", 0),
-    }
+    from sqlalchemy import create_engine, text as sa_text
+
+    db_url = _get_db_url()
+    engine = create_engine(db_url, pool_pre_ping=True)
+
+    try:
+        with engine.connect() as conn:
+            # Total articles
+            total = conn.execute(sa_text("SELECT COUNT(id) FROM articles")).scalar() or 0
+
+            # Summary status breakdown
+            summary_rows = conn.execute(
+                sa_text("SELECT summary_status, COUNT(id) FROM articles GROUP BY summary_status")
+            ).fetchall()
+            summary_status = {row[0]: row[1] for row in summary_rows}
+
+            # Scrape status breakdown
+            scrape_rows = conn.execute(
+                sa_text("SELECT scrape_status, COUNT(id) FROM articles GROUP BY scrape_status")
+            ).fetchall()
+            scrape_status = {row[0]: row[1] for row in scrape_rows}
+
+        return {
+            "summary_status": summary_status,
+            "scrape_status": scrape_status,
+            "total_articles": total,
+        }
+    finally:
+        engine.dispose()
 
 
 @router.get("/summaries/articles")

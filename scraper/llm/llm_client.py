@@ -1,13 +1,16 @@
 """
-Multi-provider LLM client with Groq, Gemini, rate limiting, and model routing.
+Multi-provider LLM client with Groq, Gemini, rate limiting, quota management,
+and model routing.
 """
 
 import os
 import time
 import re
+import logging
 from pathlib import Path
+from datetime import datetime, timedelta
 from typing import Optional, Tuple
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from dotenv import load_dotenv
 
 # Load environment variables
@@ -19,6 +22,12 @@ load_dotenv(dotenv_path=ENV_PATH)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
+# Quota config
+LLM_TOKEN_LIMIT = int(os.getenv("LLM_TOKEN_LIMIT", "8000"))
+LLM_CYCLE_DAYS = int(os.getenv("LLM_CYCLE_DAYS", "2"))
+
+logger = logging.getLogger(__name__)
+
 
 class RateLimitError(Exception):
     """Raised when an API returns a rate limit error."""
@@ -28,8 +37,194 @@ class RateLimitError(Exception):
 
 
 class QuotaExhaustedError(Exception):
-    """Raised when all LLM providers are rate limited/exhausted."""
+    """Raised when token quota for the current cycle is exhausted."""
     pass
+
+
+# ==================== Quota Manager ====================
+
+
+class QuotaManager:
+    """
+    Tracks LLM token usage against a configurable budget per cycle.
+
+    Default: 8 000 tokens every 2 days.  An article that is already
+    in-flight when the limit is hit will be allowed to finish, but no
+    *new* article should be started afterwards.
+
+    Usage:
+        quota = QuotaManager()          # reads DB on first call
+        if quota.can_start_article():
+            ...call LLM...
+            quota.record_usage(prompt_tokens, completion_tokens, model, article_id)
+    """
+
+    def __init__(
+        self,
+        token_limit: int = LLM_TOKEN_LIMIT,
+        cycle_days: int = LLM_CYCLE_DAYS,
+        database_url: Optional[str] = None,
+    ):
+        self.token_limit = token_limit
+        self.cycle_days = cycle_days
+        self._database_url = database_url or os.getenv("DATABASE_URL")
+
+        # In-memory running total for the current cycle
+        self._tokens_used: int = 0
+        self._cycle_start: Optional[datetime] = None
+        self._initialised = False
+
+    # ---------- public API ----------
+
+    def can_start_article(self) -> bool:
+        """Return True if a *new* article may be started."""
+        self._ensure_initialised()
+        self._maybe_reset_cycle()
+        return self._tokens_used < self.token_limit
+
+    def record_usage(
+        self,
+        prompt_tokens: int,
+        completion_tokens: int,
+        model_name: str,
+        article_id: Optional[int] = None,
+    ) -> None:
+        """Record token usage and persist to DB."""
+        total = prompt_tokens + completion_tokens
+        self._tokens_used += total
+        logger.info(
+            f"[Quota] +{total} tokens (total {self._tokens_used}/{self.token_limit})"
+        )
+        self._persist_usage(prompt_tokens, completion_tokens, model_name, article_id)
+
+    def get_status(self) -> dict:
+        """Return current quota status."""
+        self._ensure_initialised()
+        self._maybe_reset_cycle()
+        remaining = max(0, self.token_limit - self._tokens_used)
+        reset_at = (
+            (self._cycle_start + timedelta(days=self.cycle_days)).isoformat()
+            if self._cycle_start
+            else None
+        )
+        return {
+            "used": self._tokens_used,
+            "limit": self.token_limit,
+            "remaining": remaining,
+            "cycle_days": self.cycle_days,
+            "cycle_start": self._cycle_start.isoformat() if self._cycle_start else None,
+            "reset_at": reset_at,
+        }
+
+    # ---------- internals ----------
+
+    def _ensure_initialised(self) -> None:
+        if self._initialised:
+            return
+        self._initialised = True
+        try:
+            self._load_from_db()
+        except Exception as e:
+            logger.warning(f"[Quota] Could not load from DB, using in-memory: {e}")
+            self._cycle_start = datetime.utcnow()
+
+    def _maybe_reset_cycle(self) -> None:
+        if self._cycle_start is None:
+            self._cycle_start = datetime.utcnow()
+            return
+        elapsed = datetime.utcnow() - self._cycle_start
+        if elapsed >= timedelta(days=self.cycle_days):
+            logger.info("[Quota] Cycle reset — new period started")
+            self._tokens_used = 0
+            self._cycle_start = datetime.utcnow()
+
+    def _load_from_db(self) -> None:
+        """Load token usage for the current cycle from the llm_usage table."""
+        if not self._database_url:
+            self._cycle_start = datetime.utcnow()
+            return
+
+        from sqlalchemy import create_engine, text
+
+        engine = create_engine(self._database_url, pool_pre_ping=True)
+        cycle_start = datetime.utcnow() - timedelta(days=self.cycle_days)
+
+        with engine.connect() as conn:
+            # Ensure llm_usage table exists
+            conn.execute(text("""
+                CREATE TABLE IF NOT EXISTS llm_usage (
+                    id SERIAL PRIMARY KEY,
+                    article_id INTEGER,
+                    prompt_tokens INTEGER NOT NULL DEFAULT 0,
+                    completion_tokens INTEGER NOT NULL DEFAULT 0,
+                    total_tokens INTEGER NOT NULL DEFAULT 0,
+                    model_name VARCHAR(100),
+                    created_at TIMESTAMP DEFAULT NOW()
+                )
+            """))
+            conn.commit()
+
+            row = conn.execute(
+                text("""
+                    SELECT COALESCE(SUM(total_tokens), 0)
+                    FROM llm_usage
+                    WHERE created_at >= :cycle_start
+                """),
+                {"cycle_start": cycle_start},
+            ).fetchone()
+
+        self._tokens_used = row[0] if row else 0
+        self._cycle_start = cycle_start
+        engine.dispose()
+        logger.info(
+            f"[Quota] Loaded from DB: {self._tokens_used}/{self.token_limit} tokens used this cycle"
+        )
+
+    def _persist_usage(
+        self,
+        prompt_tokens: int,
+        completion_tokens: int,
+        model_name: str,
+        article_id: Optional[int],
+    ) -> None:
+        if not self._database_url:
+            return
+        try:
+            from sqlalchemy import create_engine, text
+
+            engine = create_engine(self._database_url, pool_pre_ping=True)
+            with engine.connect() as conn:
+                conn.execute(
+                    text("""
+                        INSERT INTO llm_usage
+                            (article_id, prompt_tokens, completion_tokens, total_tokens, model_name, created_at)
+                        VALUES
+                            (:aid, :pt, :ct, :tt, :model, :ts)
+                    """),
+                    {
+                        "aid": article_id,
+                        "pt": prompt_tokens,
+                        "ct": completion_tokens,
+                        "tt": prompt_tokens + completion_tokens,
+                        "model": model_name,
+                        "ts": datetime.utcnow(),
+                    },
+                )
+                conn.commit()
+            engine.dispose()
+        except Exception as e:
+            logger.error(f"[Quota] Failed to persist usage: {e}")
+
+
+# Singleton
+_quota_manager: Optional[QuotaManager] = None
+
+
+def get_quota_manager() -> QuotaManager:
+    global _quota_manager
+    if _quota_manager is None:
+        _quota_manager = QuotaManager()
+    return _quota_manager
 
 
 @dataclass
@@ -37,10 +232,7 @@ class RateLimiter:
     """Simple rate limiter with token bucket."""
     
     rpm_limit: int = 30  # requests per minute
-    _request_times: list = None
-    
-    def __post_init__(self):
-        self._request_times = []
+    _request_times: list = field(default_factory=list)
     
     def wait_if_needed(self):
         """Wait if we're approaching rate limit."""
@@ -64,8 +256,6 @@ class RateLimiter:
         """Called when we hit a 429 - clear recent requests and pause."""
         self._request_times = []
         print(f"    [Rate limit] Hit limit, marking exhausted for {retry_after}s...")
-        # Do NOT sleep here. Let the orchestrator decide to switch providers.
-        # time.sleep(retry_after)
 
 
 class LLMProvider:
@@ -116,6 +306,10 @@ class GeminiProvider(LLMProvider):
                 model=self.model,
                 contents=prompt,
             )
+            # Log usage if available
+            if response and hasattr(response, 'usage_metadata') and response.usage_metadata:
+                usage = response.usage_metadata
+                print(f"    [Usage] Prompt: {usage.prompt_token_count}, Completion: {usage.candidates_token_count}, Total: {usage.total_token_count}")
             return response.text
         except Exception as e:
             error_str = str(e)
@@ -129,11 +323,6 @@ class GeminiProvider(LLMProvider):
                 self.mark_exhausted(cooldown)
                 raise RateLimitError(f"Gemini rate limited", cooldown)
             raise
-            
-            if response and response.usage_metadata:
-                usage = response.usage_metadata
-                print(f"    [Usage] Prompt: {usage.prompt_token_count}, Completion: {usage.candidates_token_count}, Total: {usage.total_token_count}")
-            return response.text
 
 
 class GroqProvider(LLMProvider):

@@ -1,11 +1,12 @@
 """
 LLM Service for article summarization and classification.
-Supports Gemini and Grok APIs.
+Supports Gemini and Groq (GroqCloud) APIs with quota management.
 """
 
 from __future__ import annotations
 
 import os
+import json
 import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -96,18 +97,18 @@ class GeminiProvider(BaseLLMProvider):
             raise
 
 
-class GrokProvider(BaseLLMProvider):
-    """xAI Grok API provider."""
+class GroqProvider(BaseLLMProvider):
+    """GroqCloud API provider (OpenAI-compatible endpoint with Llama models)."""
     
-    BASE_URL = "https://api.x.ai/v1/chat/completions"
+    BASE_URL = "https://api.groq.com/openai/v1/chat/completions"
     
-    def __init__(self, api_key: str, model: str = "grok-beta"):
+    def __init__(self, api_key: str, model: str = "llama-3.1-8b-instant"):
         self.api_key = api_key
         self.model = model
         self.client = httpx.AsyncClient(timeout=60.0)
     
     async def generate(self, prompt: str, max_tokens: int = 500) -> LLMResponse:
-        """Generate text using Grok API."""
+        """Generate text using Groq API."""
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
@@ -142,7 +143,7 @@ class GrokProvider(BaseLLMProvider):
                 model=self.model,
             )
         except Exception as e:
-            logger.error(f"Grok API error: {e}")
+            logger.error(f"Groq API error: {e}")
             raise
 
 
@@ -152,7 +153,7 @@ class DummyProvider(BaseLLMProvider):
     async def generate(self, prompt: str, max_tokens: int = 500) -> LLMResponse:
         """Return a dummy response."""
         return LLMResponse(
-            content='{\n  "summary": "Ringkasan otomatis (Dummy Mode - Tidak ada API Key LLM yang dikonfigurasi). Silakan tambahkan GEMINI_API_KEY atau GROK_API_KEY di .env untuk menggunakan fitur AI.",\n  "key_points": ["Poin dummy 1", "Poin dummy 2"],\n  "tags": ["General"]\n}',
+            content='{\n  "summary": "Ringkasan otomatis (Dummy Mode - Tidak ada API Key LLM yang dikonfigurasi). Silakan tambahkan GEMINI_API_KEY atau GROQ_API_KEY di .env untuk menggunakan fitur AI.",\n  "key_points": ["Poin dummy 1", "Poin dummy 2"],\n  "tags": ["General"]\n}',
             prompt_tokens=0,
             completion_tokens=0,
             total_tokens=0,
@@ -198,27 +199,27 @@ Hanya sertakan tags yang relevan dari pilihan: Weather, Industry, Policy, Econom
     def __init__(
         self,
         gemini_api_key: Optional[str] = None,
-        grok_api_key: Optional[str] = None,
-        default_provider: str = "gemini",
+        groq_api_key: Optional[str] = None,
+        default_provider: str = "groq",
     ):
         """
         Initialize LLM Service.
         
         Args:
             gemini_api_key: Google Gemini API key
-            grok_api_key: xAI Grok API key
-            default_provider: Default provider to use ("gemini" or "grok")
+            groq_api_key: GroqCloud API key
+            default_provider: Default provider to use ("gemini" or "groq")
         """
         self.gemini_key = gemini_api_key or os.getenv("GEMINI_API_KEY")
-        self.grok_key = grok_api_key or os.getenv("GROK_API_KEY")
+        self.groq_key = groq_api_key or os.getenv("GROQ_API_KEY")
         self.default_provider = default_provider
         
         self.providers = {}
         
         if self.gemini_key:
             self.providers["gemini"] = GeminiProvider(self.gemini_key)
-        if self.grok_key:
-            self.providers["grok"] = GrokProvider(self.grok_key)
+        if self.groq_key:
+            self.providers["groq"] = GroqProvider(self.groq_key)
         
         if not self.providers:
             logger.warning("No LLM API keys configured")
@@ -249,7 +250,7 @@ Hanya sertakan tags yang relevan dari pilihan: Weather, Industry, Policy, Econom
         Args:
             title: Article title
             content: Article content
-            provider: LLM provider to use (gemini or grok)
+            provider: LLM provider to use (gemini or groq)
         
         Returns:
             SummaryResult with summary, tags, and token usage
@@ -267,7 +268,6 @@ Hanya sertakan tags yang relevan dari pilihan: Weather, Industry, Policy, Econom
             response = await llm.generate(prompt, max_tokens=500)
             
             # Parse JSON response
-            import json
             try:
                 # Try to extract JSON from response
                 content_text = response.content

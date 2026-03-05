@@ -219,3 +219,22 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
         })),
     };
 }
+
+/* ------------------------------------------------------------------ */
+/*  LLM Quota                                                         */
+/* ------------------------------------------------------------------ */
+
+export interface LLMQuota {
+    used: number;
+    limit: number;
+    remaining: number;
+    cycle_days: number;
+    cycle_start: string;
+    reset_at: string;
+}
+
+export async function fetchLLMQuota(): Promise<LLMQuota> {
+    const resp = await fetch(`${BASE}/api/llm/quota`);
+    if (!resp.ok) throw new Error(`fetchLLMQuota: ${resp.status}`);
+    return resp.json();
+}
