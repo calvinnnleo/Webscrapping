@@ -345,26 +345,34 @@ class SummaryPipeline:
             except Exception as e:
                 logger.warning(f"Failed to log token usage: {e}")
 
-        def _log_activity(article_id: int, action: str, status: str, detail: str = ""):
+        def _log_activity(article_id: int, action: str, status: str, detail: str = "",
+                          branch_id: str = None):
             """Write an activity entry to the scrape_logs table."""
             try:
                 with _engine.connect() as conn:
                     conn.execute(
                         text("""
                             INSERT INTO scrape_logs
-                            (run_id, source_id, level, message, created_at)
-                            VALUES (:run, :src, :lvl, :msg, NOW())
+                            (run_id, source_id, branch_id, stage, level, message, created_at)
+                            VALUES (:run, :src, :branch, :stage, :lvl, :msg, NOW())
                         """),
                         {
                             "run": f"summary_{datetime.utcnow().strftime('%Y%m%d')}",
                             "src": f"article_{article_id}",
+                            "branch": branch_id,
+                            "stage": "llm_summary",
                             "lvl": "INFO" if status == "success" else "ERROR",
                             "msg": f"{action}: {detail}" if detail else action,
                         },
                     )
                     conn.commit()
             except Exception as e:
-                logger.debug(f"Failed to log activity: {e}")
+                logger.warning(f"Failed to log activity: {e}")
+
+        # Build article_id → branch_id mapping for activity logs
+        _article_branch = {}
+        for article in articles:
+            _article_branch[article.id] = getattr(article, "branch_id", None)
 
         # Define callbacks
         def on_success(article_id: int, summary_json: dict):
@@ -382,7 +390,8 @@ class SummaryPipeline:
                 article_id,
                 "LLM Summary",
                 "success",
-                f"model={self.llm.model_name}, tokens={usage.get('total_tokens', 0)}"
+                f"model={self.llm.model_name}, tokens={usage.get('total_tokens', 0)}",
+                branch_id=str(_article_branch.get(article_id, "")) or None,
             )
 
         def on_failure(article_id: int, error_message: str):
@@ -391,7 +400,13 @@ class SummaryPipeline:
                 status=SummaryStatus.FAILED,
                 error_message=error_message,
             )
-            _log_activity(article_id, "LLM Summary Failed", "error", error_message)
+            _log_activity(
+                article_id,
+                "LLM Summary Failed",
+                "error",
+                error_message,
+                branch_id=str(_article_branch.get(article_id, "")) or None,
+            )
 
         # Process with batching + quota check between batches
         stats = SummaryStats(total=len(articles))
