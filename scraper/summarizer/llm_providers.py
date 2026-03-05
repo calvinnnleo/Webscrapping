@@ -205,7 +205,7 @@ class GroqProvider(LLMProvider):
     def __init__(
         self,
         api_key: Optional[str] = None,
-        model: str = "llama-3.1-8b-instant",
+        model: str = "openai/gpt-oss-20b",
         max_tokens: int = 2048,
         temperature: float = 0.3,
         requests_per_minute: int = 30,
@@ -215,6 +215,8 @@ class GroqProvider(LLMProvider):
             raise LLMError("GROQ_API_KEY not set")
         super().__init__(api_key, model, max_tokens, temperature, requests_per_minute)
         self.client = httpx.Client(timeout=60.0)
+        # Track token usage from the last API call
+        self.last_usage: Dict[str, int] = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
 
     @retry(
         stop=stop_after_attempt(3),
@@ -253,6 +255,13 @@ class GroqProvider(LLMProvider):
                 raise LLMError(f"Groq API error {resp.status_code}: {resp.text[:300]}")
 
             data = resp.json()
+            # Capture token usage from API response
+            usage = data.get("usage", {})
+            self.last_usage = {
+                "prompt_tokens": usage.get("prompt_tokens", 0),
+                "completion_tokens": usage.get("completion_tokens", 0),
+                "total_tokens": usage.get("total_tokens", 0),
+            }
             return data["choices"][0]["message"]["content"]
 
         except httpx.TimeoutException:

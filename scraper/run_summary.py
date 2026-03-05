@@ -93,7 +93,7 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--provider",
-        choices=["gemini", "grok"],
+        choices=["gemini", "groq"],
         default=None,
         help="LLM provider override",
     )

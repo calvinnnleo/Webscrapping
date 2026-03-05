@@ -102,7 +102,7 @@ class GroqProvider(BaseLLMProvider):
     
     BASE_URL = "https://api.groq.com/openai/v1/chat/completions"
     
-    def __init__(self, api_key: str, model: str = "llama-3.1-8b-instant"):
+    def __init__(self, api_key: str, model: str = "openai/gpt-oss-20b"):
         self.api_key = api_key
         self.model = model
         self.client = httpx.AsyncClient(timeout=60.0)

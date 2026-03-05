@@ -231,6 +231,7 @@ class SummaryPipeline:
         processes them in batches, and saves results back to DB.
         """
         from backend.app.models import SummaryStatus
+        from sqlalchemy import create_engine, text
 
         logger.info("=" * 40)
         logger.info("Tier 1: Article Summaries")
@@ -253,6 +254,118 @@ class SummaryPipeline:
                 article.id, SummaryStatus.PROCESSING
             )
 
+        # Create a DB engine for token/log writes
+        _engine = create_engine(self.config.database_url, pool_pre_ping=True)
+
+        # ---- QUOTA GUARD ----
+        import os
+        LLM_TOKEN_LIMIT = int(os.getenv("LLM_TOKEN_LIMIT", "8000"))
+        LLM_CYCLE_DAYS = int(os.getenv("LLM_CYCLE_DAYS", "2"))
+
+        # Check how many tokens have already been used in the current cycle
+        cycle_start = datetime.utcnow() - timedelta(days=LLM_CYCLE_DAYS)
+        _cycle_used = 0
+        try:
+            with _engine.connect() as conn:
+                conn.execute(text("""
+                    CREATE TABLE IF NOT EXISTS llm_usage (
+                        id SERIAL PRIMARY KEY,
+                        article_id INTEGER,
+                        prompt_tokens INTEGER NOT NULL DEFAULT 0,
+                        completion_tokens INTEGER NOT NULL DEFAULT 0,
+                        total_tokens INTEGER NOT NULL DEFAULT 0,
+                        model_name VARCHAR(100),
+                        created_at TIMESTAMP DEFAULT NOW()
+                    )
+                """))
+                conn.commit()
+                row = conn.execute(
+                    text("SELECT COALESCE(SUM(total_tokens), 0) FROM llm_usage WHERE created_at >= :cs"),
+                    {"cs": cycle_start},
+                ).fetchone()
+                _cycle_used = row[0] if row else 0
+        except Exception as e:
+            logger.warning(f"Could not read cycle usage: {e}")
+
+        _tokens_this_run = 0  # accumulator for this run
+        _quota_exceeded = False
+
+        logger.info(f"Token quota: {_cycle_used}/{LLM_TOKEN_LIMIT} used in current cycle ({LLM_CYCLE_DAYS}d)")
+
+        if _cycle_used >= LLM_TOKEN_LIMIT:
+            logger.warning("⚠️  Token quota already exceeded! Skipping summarization.")
+            # Revert articles back to pending
+            for article in articles:
+                self.article_repo.mark_article_summary_status(
+                    article.id, SummaryStatus.PENDING
+                )
+            _engine.dispose()
+            return SummaryStats(total=len(articles), skipped=len(articles))
+
+        def _log_token_usage(article_id: int):
+            """Write token usage from the last LLM call to the llm_usage table."""
+            nonlocal _tokens_this_run, _quota_exceeded
+            try:
+                usage = getattr(self.llm, "last_usage", None)
+                if not usage or usage.get("total_tokens", 0) == 0:
+                    return
+                with _engine.connect() as conn:
+                    conn.execute(
+                        text("""
+                            INSERT INTO llm_usage
+                            (article_id, prompt_tokens, completion_tokens, total_tokens, model_name, created_at)
+                            VALUES (:aid, :pt, :ct, :tt, :model, NOW())
+                        """),
+                        {
+                            "aid": article_id,
+                            "pt": usage.get("prompt_tokens", 0),
+                            "ct": usage.get("completion_tokens", 0),
+                            "tt": usage.get("total_tokens", 0),
+                            "model": self.llm.model_name,
+                        },
+                    )
+                    conn.commit()
+
+                tokens_used = usage.get("total_tokens", 0)
+                _tokens_this_run += tokens_used
+                total_cycle = _cycle_used + _tokens_this_run
+
+                logger.info(
+                    f"  📊 Tokens: +{tokens_used} | Run: {_tokens_this_run} | "
+                    f"Cycle: {total_cycle}/{LLM_TOKEN_LIMIT}"
+                )
+
+                if total_cycle >= LLM_TOKEN_LIMIT:
+                    logger.warning(
+                        f"🛑 QUOTA REACHED! {total_cycle}/{LLM_TOKEN_LIMIT} tokens used. "
+                        f"Stopping pipeline."
+                    )
+                    _quota_exceeded = True
+
+            except Exception as e:
+                logger.warning(f"Failed to log token usage: {e}")
+
+        def _log_activity(article_id: int, action: str, status: str, detail: str = ""):
+            """Write an activity entry to the scrape_logs table."""
+            try:
+                with _engine.connect() as conn:
+                    conn.execute(
+                        text("""
+                            INSERT INTO scrape_logs
+                            (run_id, source_id, level, message, created_at)
+                            VALUES (:run, :src, :lvl, :msg, NOW())
+                        """),
+                        {
+                            "run": f"summary_{datetime.utcnow().strftime('%Y%m%d')}",
+                            "src": f"article_{article_id}",
+                            "lvl": "INFO" if status == "success" else "ERROR",
+                            "msg": f"{action}: {detail}" if detail else action,
+                        },
+                    )
+                    conn.commit()
+            except Exception as e:
+                logger.debug(f"Failed to log activity: {e}")
+
         # Define callbacks
         def on_success(article_id: int, summary_json: dict):
             self.article_repo.update_article_summary(
@@ -261,6 +374,16 @@ class SummaryPipeline:
                 summary_model=self.llm.model_name,
                 status=SummaryStatus.DONE,
             )
+            # Log token usage to DB
+            _log_token_usage(article_id)
+            # Log activity
+            usage = getattr(self.llm, "last_usage", {})
+            _log_activity(
+                article_id,
+                "LLM Summary",
+                "success",
+                f"model={self.llm.model_name}, tokens={usage.get('total_tokens', 0)}"
+            )
 
         def on_failure(article_id: int, error_message: str):
             self.article_repo.mark_article_summary_status(
@@ -268,13 +391,39 @@ class SummaryPipeline:
                 status=SummaryStatus.FAILED,
                 error_message=error_message,
             )
+            _log_activity(article_id, "LLM Summary Failed", "error", error_message)
 
-        # Process with batching
-        stats = self.article_summarizer.process_articles(
-            articles=articles,
-            on_success=on_success,
-            on_failure=on_failure,
-        )
+        # Process with batching + quota check between batches
+        stats = SummaryStats(total=len(articles))
+        batch_size = self.article_summarizer.batch_size
+
+        for i in range(0, len(articles), batch_size):
+            if _quota_exceeded:
+                # Mark remaining articles back to pending
+                remaining = articles[i:]
+                for article in remaining:
+                    self.article_repo.mark_article_summary_status(
+                        article.id, SummaryStatus.PENDING
+                    )
+                stats.skipped += len(remaining)
+                logger.info(f"Skipped {len(remaining)} articles (quota reached)")
+                break
+
+            batch = articles[i:i + batch_size]
+            batch_stats = self.article_summarizer.process_articles(
+                articles=batch,
+                on_success=on_success,
+                on_failure=on_failure,
+            )
+            stats.succeeded += batch_stats.succeeded
+            stats.failed += batch_stats.failed
+            stats.processed += batch_stats.processed
+            stats.errors.extend(batch_stats.errors)
+
+        stats.log()
+
+        # Cleanup
+        _engine.dispose()
 
         return stats
 
