@@ -37,6 +37,7 @@ class ArticleResponse(BaseModel):
     branch_id: str
     scrape_status: str
     summary_status: str
+    related_sources: Optional[dict] = None
 
     class Config:
         from_attributes = True

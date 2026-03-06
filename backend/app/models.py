@@ -59,6 +59,8 @@ class SummaryStatus(enum.Enum):
     DONE = "done"
     FAILED = "failed"
     SKIPPED = "skipped"
+    SKIPPED_IRRELEVANT = "skipped_irrelevant"
+    SKIPPED_CLUSTERED = "skipped_clustered"
 
 
 class FailureReason(enum.Enum):
@@ -196,6 +198,10 @@ class Article(Base):
     summary_json: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     summary_model: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     summarized_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    
+    # Clustering (Smart Merge)
+    # stores links to duplicate articles that were merged into this one
+    related_sources: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     
     # Analysis Results - Removed flat columns as they are now in summary_json
     # is_relevant, relevance_score, etc. are deprecated in favor of JSONB storage

@@ -298,7 +298,7 @@ class BranchSummarizer:
         result.setdefault("total_articles", len(article_summaries))
         result.setdefault("high_relevance_count",
             sum(1 for s in article_summaries
-                if s.get("spil_relevance", {}).get("score", 0) >= 0.6))
+                if s.get("spil_score", 0) >= 0.6))
 
         return result
 

@@ -54,8 +54,8 @@ export function ArticleCard({ article }: Props) {
           {article.title}
         </h3>
 
-        {/* 3. MULTIPLE CATEGORIES */}
-        <div className="mb-4 flex flex-wrap gap-2 min-h-[28px]">
+        {/* 3. MULTIPLE CATEGORIES & RELATED SOURCES BADGE */}
+        <div className="mb-4 flex flex-wrap gap-2 min-h-[28px] items-center">
           {article.category.map((cat, index) => (
             <span
               key={`${article.id}-category-${index}`}
@@ -65,6 +65,15 @@ export function ArticleCard({ article }: Props) {
               {cat}
             </span>
           ))}
+          {article.related_sources?.sources && article.related_sources.sources.length > 0 && (
+            <span
+              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              className="inline-flex items-center justify-center leading-none px-2.5 py-1 text-[10px] font-bold tracking-wider border bg-blue-50 border-blue-200 rounded-md text-blue-700 ml-auto"
+              title={article.related_sources.sources.map(s => s.source_name).join(", ")}
+            >
+              +{article.related_sources.sources.length} Sumber Lainnya
+            </span>
+          )}
         </div>
 
         {/* 4. SUMMARY */}

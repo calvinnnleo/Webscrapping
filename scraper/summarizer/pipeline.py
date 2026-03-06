@@ -45,8 +45,8 @@ class SummaryPipelineConfig:
     llm_model: Optional[str] = None  # uses provider default if not set
 
     # Batching
-    article_batch_size: int = 5  # articles per LLM call
-    article_fetch_limit: int = 200  # max articles per run
+    article_batch_size: int = 15  # articles per LLM call (increased to amortize system prompt cost)
+    article_fetch_limit: int = 400  # max articles per run (increased for clustering scope)
 
     # Periods
     article_period_days: int = 3  # summarize articles every N days
@@ -248,14 +248,188 @@ class SummaryPipeline:
 
         logger.info(f"Found {len(articles)} pending articles")
 
-        # Mark all as 'processing'
+        # ---- SEMANTIC PRE-FILTERING ----
+        try:
+            from sentence_transformers import SentenceTransformer
+            from sklearn.metrics.pairwise import cosine_similarity
+            import numpy as np
+
+            logger.info("Initializing vector embeddings for semantic pre-filtering...")
+            # Use identical lightweight fast model
+            model = SentenceTransformer('all-MiniLM-L6-v2')
+            
+            # SPIL reference vector
+            spil_text = "logistik pelayaran pelabuhan kargo laut kapal kontainer transportasi barang ekspor impor rantai pasok maritim bisnis"
+            spil_vector = model.encode([spil_text])[0]
+            
+            filtered_articles = []
+            skipped_count = 0
+            
+            for article in articles:
+                # Combine title and snippet
+                from .summarizer import extract_snippet
+                snippet = extract_snippet(article.content_text)
+                title = article.title or ""
+                article_text = f"{title}. {snippet}"
+                
+                # Compute similarity
+                article_vector = model.encode([article_text])[0]
+                similarity = cosine_similarity([spil_vector], [article_vector])[0][0]
+                
+                if similarity < 0.30:  # Threshold 0.30: conservative starting point
+                    logger.debug(f"Skipping article {article.id} - low relevance (score: {similarity:.2f})")
+                    self.article_repo.mark_article_summary_status(
+                        article.id, SummaryStatus.SKIPPED_IRRELEVANT
+                    )
+                    skipped_count += 1
+                else:
+                    filtered_articles.append(article)
+                    
+            logger.info(f"Vector filter skipped {skipped_count} articles. {len(filtered_articles)} remaining for LLM analysis.")
+            articles = filtered_articles
+            
+        except ImportError:
+            logger.warning("sentence-transformers not installed. Skipping semantic pre-filtering.")
+        except Exception as e:
+            logger.warning(f"Semantic pre-filtering failed, falling back to full process: {e}")
+
+        # Create a DB engine for token/log writes and clustering persistence
+        _engine = create_engine(self.config.database_url, pool_pre_ping=True)
+
+        # ---- TOPIC CLUSTERING & SMART MERGE (TF-IDF) ----
+        try:
+            from sklearn.feature_extraction.text import TfidfVectorizer
+            from sklearn.metrics.pairwise import cosine_similarity
+            
+            logger.info("Starting TF-IDF Topic Clustering for duplicate detection...")
+            
+            # We cluster per-branch to avoid merging articles across branches
+            branch_clusters = {}
+            for art in articles:
+                b_id = getattr(art, "branch_id", "GLOBAL")
+                if b_id not in branch_clusters:
+                    branch_clusters[b_id] = []
+                branch_clusters[b_id].append(art)
+                
+            merged_articles = []
+            clustered_skipped_count = 0
+            
+            # Helper to get dict from JSONB cleanly
+            def _get_related(art):
+                if getattr(art, "related_sources", None) is None:
+                    return []
+                # Handle possible dict wrapped list
+                if isinstance(art.related_sources, dict) and "sources" in art.related_sources:
+                    return art.related_sources["sources"]
+                if isinstance(art.related_sources, list):
+                    return art.related_sources
+                return []
+                
+            for b_id, branch_arts in branch_clusters.items():
+                if len(branch_arts) <= 1:
+                    merged_articles.extend(branch_arts)
+                    continue
+                    
+                # Extract titles for TF-IDF
+                titles = [a.title or "No Title" for a in branch_arts]
+                
+                # Build TF-IDF matrix
+                vectorizer = TfidfVectorizer(stop_words=None, max_features=5000)
+                tfidf_matrix = vectorizer.fit_transform(titles)
+                
+                # Compute Cosine Similarity between all titles
+                similarity_matrix = cosine_similarity(tfidf_matrix)
+                
+                # Group clusters
+                visited = set()
+                clusters = []
+                
+                for i in range(len(branch_arts)):
+                    if i in visited:
+                        continue
+                    
+                    # Start a new cluster with this article
+                    current_cluster = [i]
+                    visited.add(i)
+                    
+                    # Find similar articles
+                    for j in range(i + 1, len(branch_arts)):
+                        if j not in visited and similarity_matrix[i][j] > 0.65:
+                            current_cluster.append(j)
+                            visited.add(j)
+                            
+                    clusters.append(current_cluster)
+                
+                # Process clusters
+                for cluster_indices in clusters:
+                    main_idx = cluster_indices[0]
+                    main_article = branch_arts[main_idx]
+                    
+                    related = _get_related(main_article)
+                    
+                    if len(cluster_indices) > 1:
+                        logger.info(f"Cluster found: {len(cluster_indices)} articles like '{main_article.title[:40]}'")
+                        
+                        # Merge content
+                        merged_text = main_article.clean_text or ""
+                        
+                        for idx in cluster_indices[1:]:
+                            dup_art = branch_arts[idx]
+                            
+                            # Append to related sources
+                            related.append({
+                                "id": dup_art.id,
+                                "url": dup_art.url,
+                                "title": dup_art.title,
+                                "source_name": dup_art.source.name if dup_art.source else "Unknown",
+                            })
+                            
+                            # Concatenate text carefully
+                            merged_text += f"\n\n--- DILAPORKAN JUGA OLEH SUMBER: {dup_art.source.name if dup_art.source else 'Lainnya'} ---\n"
+                            merged_text += dup_art.clean_text or ""
+                            
+                            # Mark duplicate as SKIPPED_CLUSTERED
+                            self.article_repo.mark_article_summary_status(
+                                dup_art.id, SummaryStatus.SKIPPED_CLUSTERED
+                            )
+                            clustered_skipped_count += 1
+                            
+                        # Update main article
+                        main_article.clean_text = merged_text
+                        main_article.related_sources = {"sources": related}
+                        # Save the updated related_sources right away so it persists even if the LLM crashes
+                        # Assuming article_repo has an update session method
+                        try:
+                            with _engine.connect() as conn:
+                                from sqlalchemy import text
+                                import json
+                                conn.execute(
+                                    text("UPDATE articles SET related_sources = :rs WHERE id = :aid"),
+                                    {"rs": json.dumps({"sources": related}), "aid": main_article.id}
+                                )
+                                conn.commit()
+                        except Exception as ee:
+                            logger.error(f"Failed to save related_sources: {ee}")
+                            
+                    merged_articles.append(main_article)
+            
+            logger.info(f"Clustering finished: {clustered_skipped_count} identical articles skipped. {len(merged_articles)} independent topics remaining.")
+            articles = merged_articles
+            
+        except ImportError:
+            logger.warning("scikit-learn not installed. Skipping TF-IDF clustering.")
+        except Exception as e:
+            logger.warning(f"TF-IDF Clustering failed: {e}")
+
+        if not articles:
+            logger.info("No articles left after clustering.")
+            return SummaryStats()
+
+        # Mark remaining as 'processing'
         for article in articles:
             self.article_repo.mark_article_summary_status(
                 article.id, SummaryStatus.PROCESSING
             )
-
-        # Create a DB engine for token/log writes
-        _engine = create_engine(self.config.database_url, pool_pre_ping=True)
 
         # ---- QUOTA GUARD ----
         import os

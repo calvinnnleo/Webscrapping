@@ -116,32 +116,12 @@ def run_llm(batch_size: int = 10, verbose: bool = True) -> int:
                 status = "done"
                 # Keep status as 'done' even if not relevant, so we don't re-process
                 
-                # Construct summary_json structure matching the new schema
+                # Construct summary_json structure matching the new simplified schema
                 summary_json = {
-                    "one_liner": result.get("summary"),
-                    "spil_relevance": {
-                        "score": result.get("relevance_score"), 
-                        "is_relevant": result.get("is_relevant"),
-                        "model": result.get("model")
-                    },
-                    "opportunity_signals": [],
-                    "risk_signals": [],
-                    "key_points": [], # Placeholder as current prompt doesn't generate this separate list
-                    "entities": {}
+                    "summary": result.get("summary") or result.get("one_liner", ""),
+                    "spil_score": result.get("spil_score") or result.get("relevance_score", 0),
+                    "tags": result.get("tags", []),
                 }
-                
-                # Add signals if present
-                if result.get("business_opportunity"):
-                    summary_json["opportunity_signals"].append({
-                        "desc": result.get("business_opportunity"),
-                        "type": "opportunity"
-                    })
-                    
-                if result.get("risk_alert"):
-                    summary_json["risk_signals"].append({
-                        "desc": result.get("risk_alert"),
-                        "type": "risk"
-                    })
                 
                 # Update article with results (JSONB)
                 update_article_summary(

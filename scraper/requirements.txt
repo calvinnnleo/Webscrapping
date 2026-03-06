@@ -70,3 +70,13 @@ python-dotenv>=1.0.1
 # If using Grok via OpenAI-compatible endpoint, you may use the OpenAI SDK.
 # Uncomment only if needed:
 # openai>=1.40.0
+
+# =========================
+# Semantic Pre-filtering
+# =========================
+sentence-transformers>=2.6.0
+
+# =========================
+# Topic Clustering (TF-IDF)
+# =========================
+scikit-learn>=1.4.0

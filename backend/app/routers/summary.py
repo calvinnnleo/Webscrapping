@@ -181,7 +181,10 @@ def get_article_summaries(
     output = []
     for a in articles:
         summary = a.summary_json or {}
-        score = summary.get("spil_relevance", {}).get("score", 0)
+        # Support both new schema (spil_score) and old schema (spil_relevance.score)
+        score = summary.get("spil_score", None)
+        if score is None:
+            score = summary.get("spil_relevance", {}).get("score", 0)
         if score >= min_score:
             output.append({
                 "id": a.id,
@@ -194,6 +197,7 @@ def get_article_summaries(
                 "summary_json": summary,
                 "summary_model": a.summary_model,
                 "spil_score": score,
+                "related_sources": getattr(a, 'related_sources', None),
             })
 
     return {"count": len(output), "articles": output}
@@ -300,13 +304,17 @@ def get_opportunities(
         signals = summary.get("opportunity_signals", [])
         for signal in signals:
             if signal.get("confidence", 0) >= min_confidence:
+                # Support both new schema (spil_score) and old schema (spil_relevance.score)
+                s_score = summary.get("spil_score", None)
+                if s_score is None:
+                    s_score = summary.get("spil_relevance", {}).get("score", 0)
                 opportunities.append({
                     "article_id": a.id,
                     "article_title": a.title,
                     "article_url": a.url,
                     "branch_id": a.branch_id,
                     "signal": signal,
-                    "spil_score": summary.get("spil_relevance", {}).get("score", 0),
+                    "spil_score": s_score,
                 })
 
     # Sort by confidence descending

@@ -1,3 +1,10 @@
+export interface RelatedSource {
+  id: number;
+  url: string;
+  title: string;
+  source_name: string;
+}
+
 export interface Article {
   id: string;
   title: string;
@@ -12,6 +19,7 @@ export interface Article {
   url?: string;          // Original article URL
   source_id?: string;
   tags?: string[];       // All tags including categories (array for multiple categories)
+  related_sources?: { sources: RelatedSource[] }; // Duplicate articles
 }
 
 
@@ -35,6 +43,7 @@ export interface ApiArticle {
   branch_id: string;
   scrape_status: string;
   summary_status: string;
+  related_sources: { sources: RelatedSource[] } | null;
 }
 
 
@@ -102,5 +111,6 @@ export function mapApiArticle(api: ApiArticle): Article {
     url: api.url,
     source_id: api.source_id,
     tags: api.tags || [],                    // All tags as array (includes categories)
+    related_sources: api.related_sources || undefined,
   };
 }

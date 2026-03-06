@@ -47,9 +47,10 @@ class RAMGuard:
         """
         if not 0 < warning_threshold < critical_threshold <= 100:
             raise ValueError("Thresholds must satisfy: 0 < warning < critical <= 100")
-        
+            
         self.warning_threshold = warning_threshold
         self.critical_threshold = critical_threshold
+        
     
     def get_status(self) -> RAMStatus:
         """Get current RAM usage status."""

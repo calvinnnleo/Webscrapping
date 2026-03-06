@@ -16,12 +16,10 @@ from typing import List, Optional
 
 
 SYSTEM_PROMPT = """Kamu adalah analis berita khusus PT SPIL (Salam Pacific Indonesia Lines), 
-perusahaan pelayaran dan logistik terbesar di Indonesia bagian timur. 
-
-Tugasmu adalah menganalisis berita untuk menemukan:
-1. Peluang bisnis (kerjasama, tender, proyek baru)
-2. Risiko/ancaman (regulasi baru, kompetitor, bencana alam)
-3. Tren industri (logistik, pelabuhan, perdagangan, energi)
+perusahaan pelayaran dan logistik terbesar di Indonesia bagian timur. Tugasmu adalah menganalisis berita untuk menemukan
+1. Peluang bisnis
+2. Risiko/ancaman 
+3. Tren industri 
 4. Informasi strategis untuk cabang-cabang SPIL
 
 Selalu jawab dalam Bahasa Indonesia. Output HARUS berupa valid JSON tanpa teks tambahan."""
@@ -59,34 +57,13 @@ ISI (dipotong):
 
 Berikan output JSON dengan format PERSIS seperti ini:
 {{
-  "one_liner": "Ringkasan 1 kalimat singkat (maks 100 karakter)",
-  "key_points": ["Poin kunci 1", "Poin kunci 2", "Poin kunci 3"],
-  "spil_relevance": {{
-    "score": 0.0,
-    "reasons": ["Alasan relevansi dengan bisnis SPIL"]
-  }},
-  "opportunity_signals": [
-    {{
-      "type": "kerjasama|tender|proyek|regulasi|kompetitor|lainnya",
-      "desc": "Deskripsi singkat peluang/ancaman",
-      "who": "Pihak terkait",
-      "where": "Lokasi",
-      "when": "Kapan (jika disebutkan)",
-      "confidence": 0.0
-    }}
-  ],
-  "entities": {{
-    "companies": ["Nama perusahaan yang disebutkan"],
-    "locations": ["Nama lokasi"],
-    "people": ["Nama orang penting"]
-  }},
+  "summary": "Ringkasan poin utama maks 20 kata.",
+  "spil_score": 0.0,
   "tags": ["tag1", "tag2"]
 }}
 
 ATURAN:
-- spil_relevance.score: 0.0 (tidak relevan) sampai 1.0 (sangat relevan untuk SPIL)
-- opportunity_signals: kosongkan array [] jika tidak ada sinyal
-- confidence: 0.0-1.0 seberapa yakin tentang sinyal tersebut
+- spil_score: 0.0 (tidak relevan) sampai 1.0 (sangat relevan untuk SPIL)
 - tags: kata kunci tematik (logistik, pelabuhan, perdagangan, kebijakan, infrastruktur, energi, dll)
 - Jawab HANYA dengan JSON, tanpa teks lain"""
 
@@ -125,35 +102,16 @@ Berikan output JSON array. SETIAP elemen harus sesuai format:
   "results": [
     {{
       "article_id": <ID artikel>,
-      "one_liner": "Ringkasan 1 kalimat singkat",
-      "key_points": ["Poin 1", "Poin 2"],
-      "spil_relevance": {{
-        "score": 0.0,
-        "reasons": ["Alasan"]
-      }},
-      "opportunity_signals": [
-        {{
-          "type": "kerjasama|tender|proyek|regulasi|kompetitor|lainnya",
-          "desc": "Deskripsi",
-          "who": "Pihak",
-          "where": "Lokasi",
-          "when": "Kapan",
-          "confidence": 0.0
-        }}
-      ],
-      "entities": {{
-        "companies": [],
-        "locations": [],
-        "people": []
-      }},
-      "tags": ["tag1", "tag2"]
+      "summary": "Ringkasan poin utama maks 20 kata.",
+      "spil_score": 0.0,
+      "tags": ["maritim", "pelabuhan"]
     }}
   ]
 }}
 
 ATURAN:
 - Output HARUS berisi {len(articles)} hasil, satu per artikel
-- spil_relevance.score: 0.0-1.0 (relevansi untuk PT SPIL - pelayaran & logistik)
+- spil_score: 0.0-1.0 (relevansi untuk PT SPIL - pelayaran & logistik)
 - Jawab HANYA dengan JSON"""
 
 
@@ -177,12 +135,11 @@ def build_branch_summary_prompt(
     compact_items = []
     for i, s in enumerate(article_summaries):
         item = {
-            "title": s.get("one_liner", "N/A"),
-            "score": s.get("spil_relevance", {}).get("score", 0),
+            "title": s.get("summary", "N/A"),
+            "score": s.get("spil_score", 0),
             "tags": s.get("tags", []),
-            "signals": len(s.get("opportunity_signals", [])),
         }
-        compact_items.append(f"[{i+1}] {item['title']} (score={item['score']}, tags={item['tags']}, signals={item['signals']})")
+        compact_items.append(f"[{i+1}] {item['title']} (score={item['score']}, tags={item['tags']})")
 
     items_block = "\n".join(compact_items)
 

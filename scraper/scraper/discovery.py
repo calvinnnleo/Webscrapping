@@ -206,6 +206,7 @@ class DiscoveryEngine:
         """Process an RSS entry point."""
         urls: List[ExtractedURL] = []
 
+
         # Fetch RSS feed
         result = fetcher.fetch(entry_point.url)
         stats.pages_fetched += 1
