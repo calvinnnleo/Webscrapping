@@ -380,9 +380,11 @@ class ArticleRepository:
         limit: int = 100,
     ) -> List[Article]:
         """Get articles pending LLM summarization."""
+        from sqlalchemy.orm import joinedload
         with self.session_scope() as session:
             query = (
                 select(Article)
+                .options(joinedload(Article.source))
                 .where(Article.summary_status == SummaryStatus.PENDING)
                 .where(Article.scrape_status == ScrapeStatus.DONE)
             )

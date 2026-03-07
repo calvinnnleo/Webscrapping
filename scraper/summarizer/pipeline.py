@@ -325,6 +325,8 @@ class SummaryPipeline:
                     return art.related_sources
                 return []
                 
+            logger.info(f"TF-IDF Pre-check: Total Articles = {len(articles)}, Branches = {len(branch_clusters)}")
+                
             for b_id, branch_arts in branch_clusters.items():
                 if len(branch_arts) <= 1:
                     merged_articles.extend(branch_arts)
@@ -334,11 +336,17 @@ class SummaryPipeline:
                 titles = [a.title or "No Title" for a in branch_arts]
                 
                 # Build TF-IDF matrix
-                vectorizer = TfidfVectorizer(stop_words=None, max_features=5000)
-                tfidf_matrix = vectorizer.fit_transform(titles)
-                
-                # Compute Cosine Similarity between all titles
-                similarity_matrix = cosine_similarity(tfidf_matrix)
+                try:
+                    vectorizer = TfidfVectorizer(stop_words=None, max_features=5000)
+                    tfidf_matrix = vectorizer.fit_transform(titles)
+                    
+                    # Compute Cosine Similarity between all titles
+                    similarity_matrix = cosine_similarity(tfidf_matrix)
+                except ValueError as e:
+                    # Graceful fallback if titles only contain punctuation/ignored characters
+                    logger.warning(f"TF-IDF Vectorization failed (empty vocabulary) for branch {b_id}. Passing articles as standalone.")
+                    merged_articles.extend(branch_arts)
+                    continue
                 
                 # Group clusters
                 visited = set()
@@ -354,7 +362,8 @@ class SummaryPipeline:
                     
                     # Find similar articles
                     for j in range(i + 1, len(branch_arts)):
-                        if j not in visited and similarity_matrix[i][j] > 0.65:
+                        score = similarity_matrix[i][j]
+                        if j not in visited and score > 0.45:  # Tuned threshold down from 0.65 for Indonesian text overlap
                             current_cluster.append(j)
                             visited.add(j)
                             

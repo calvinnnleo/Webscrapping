@@ -59,7 +59,9 @@ def prepare_article_for_batch(article: Any) -> dict:
     Extracts minimal fields needed for LLM analysis:
     - id, title, snippet (first 2-3 sentences), tags, location
     """
-    snippet = extract_snippet(article.content_text)
+    # Prioritize clean_text (which contains merged content from clustering)
+    source_text = getattr(article, "clean_text", None) or article.content_text
+    snippet = extract_snippet(source_text)
 
     return {
         "id": article.id,
@@ -119,7 +121,8 @@ class ArticleSummarizer:
 
         Used as fallback when batch fails, or for high-importance articles.
         """
-        snippet = extract_snippet(article.content_text)
+        source_text = getattr(article, "clean_text", None) or article.content_text
+        snippet = extract_snippet(source_text)
 
         prompt = self.prompt.article(
             title=article.title or "Tanpa Judul",
