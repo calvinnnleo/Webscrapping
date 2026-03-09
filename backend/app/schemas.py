@@ -26,6 +26,7 @@ class ArticleResponse(BaseModel):
     title: Optional[str] = None
     content_text: Optional[str] = None
     summary: Optional[str] = None
+    summary_json: Optional[dict] = None
     author: Optional[str] = None
     thumbnail_url: Optional[str] = None
     published_at: Optional[datetime] = None

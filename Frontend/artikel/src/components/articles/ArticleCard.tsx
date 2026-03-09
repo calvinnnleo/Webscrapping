@@ -26,6 +26,13 @@ export function ArticleCard({ article }: Props) {
             >
               {article.cabang}
             </span>
+            
+            {/* AI Status Badge */}
+            {article.summaryStatus === 'done' ? (
+              <span className="ml-2 inline-flex items-center justify-center w-6 h-6 rounded-full bg-green-50 border border-green-200 text-sm" title="Sudah dirangkum AI">🤖</span>
+            ) : (
+              <span className="ml-2 inline-flex items-center justify-center w-6 h-6 rounded-full bg-orange-50 border border-orange-200 text-sm" title="Belum dirangkum">⏳</span>
+            )}
           </div>
 
           <div

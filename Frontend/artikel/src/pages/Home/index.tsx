@@ -1,7 +1,7 @@
 // src/pages/Home.tsx
 
-import { useState, useEffect, useRef } from "react";
-import { useLocation, Link } from "react-router-dom";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { useLocation, useSearchParams, Link } from "react-router-dom";
 import type { Article } from "@/types/Article";
 import { fetchArticles, fetchWeatherAll } from "@/services/articleService";
 import { ArticleResults } from "@/components/articles/ArticleResults";
@@ -193,12 +193,47 @@ export function Home() {
   // 1. PERBAIKAN: Mengubah HTMLElement menjadi HTMLDivElement agar lebih tepat untuk bungkus <div>
   const articlesRef = useRef<HTMLDivElement>(null);
 
-  const [selectedCabang, setSelectedCabang] = useState<string>("Semua Cabang");
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [searchQuery, setSearchQuery] = useState<string>("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [articlesPerPage, setArticlesPerPage] = useState(12);
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Read initial filter state from URL params (restores on Back navigation)
+  const [selectedCabang, setSelectedCabang] = useState<string>(
+    searchParams.get('cabang') || "Semua Cabang"
+  );
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(
+    searchParams.get('categories') ? searchParams.get('categories')!.split(',') : []
+  );
+  const [selectedSummaryStatus, setSelectedSummaryStatus] = useState<string>(
+    searchParams.get('aiStatus') || 'all'
+  );
+  const [searchQuery, setSearchQuery] = useState<string>(
+    searchParams.get('q') || ""
+  );
+  const [currentPage, setCurrentPage] = useState(
+    Number(searchParams.get('page')) || 1
+  );
+  const [articlesPerPage, setArticlesPerPage] = useState(
+    Number(searchParams.get('perPage')) || 12
+  );
+  const [isFilterOpen, setIsFilterOpen] = useState(
+    // Auto-open filter panel if any filters are active (e.g. restored from URL)
+    !!(searchParams.get('cabang') || searchParams.get('categories') || searchParams.get('aiStatus') || searchParams.get('q'))
+  );
+
+  // Sync filter state → URL search params
+  const syncFiltersToUrl = useCallback(() => {
+    const params: Record<string, string> = {};
+    if (selectedCabang !== 'Semua Cabang') params.cabang = selectedCabang;
+    if (selectedCategories.length > 0) params.categories = selectedCategories.join(',');
+    if (selectedSummaryStatus !== 'all') params.aiStatus = selectedSummaryStatus;
+    if (searchQuery.trim()) params.q = searchQuery.trim();
+    if (currentPage > 1) params.page = String(currentPage);
+    if (articlesPerPage !== 12) params.perPage = String(articlesPerPage);
+    setSearchParams(params, { replace: true });
+  }, [selectedCabang, selectedCategories, selectedSummaryStatus, searchQuery, currentPage, articlesPerPage, setSearchParams]);
+
+  useEffect(() => {
+    syncFiltersToUrl();
+  }, [syncFiltersToUrl]);
 
   const perPageOptions = [6, 8, 12, 20, 30];
 
@@ -217,6 +252,7 @@ export function Home() {
       branchId: branchArg,
       search: searchQuery.trim().length >= 2 ? searchQuery.trim() : undefined,
       tag: selectedCategories.length === 1 ? selectedCategories[0] : undefined,
+      summaryStatus: selectedSummaryStatus !== 'all' ? selectedSummaryStatus : undefined,
     })
       .then((res) => {
         setArticles(res.articles);
@@ -224,7 +260,7 @@ export function Home() {
         setTotalPages(res.totalPages);
       })
       .catch(() => { });
-  }, [selectedCabang, searchQuery, currentPage, articlesPerPage, selectedCategories]);
+  }, [selectedCabang, searchQuery, currentPage, articlesPerPage, selectedCategories, selectedSummaryStatus]);
 
   // Fetch top 5 once for the hero section
   useEffect(() => {
@@ -293,6 +329,11 @@ export function Home() {
     setCurrentPage(1);
   };
 
+  const handleSummaryStatusChange = (status: string) => {
+    setSelectedSummaryStatus(status);
+    setCurrentPage(1);
+  };
+
   // Client-side multi-category filter on server result (backend only supports 1 tag at a time)
   const filteredArticles = selectedCategories.length > 1
     ? articles.filter((a: Article) => a.category.some((c: string) => selectedCategories.includes(c)))
@@ -317,11 +358,12 @@ export function Home() {
     setSearchQuery("");
     setSelectedCabang("Semua Cabang");
     setSelectedCategories([]);
+    setSelectedSummaryStatus('all');
     setCurrentPage(1);
   };
 
   const activeFilterCount =
-    (selectedCabang !== "Semua Cabang" ? 1 : 0) + selectedCategories.length;
+    (selectedCabang !== "Semua Cabang" ? 1 : 0) + selectedCategories.length + (selectedSummaryStatus !== 'all' ? 1 : 0);
 
   return (
     <div className="font-[DM_Sans] bg-[#f9faf7] min-h-screen">
@@ -413,11 +455,13 @@ export function Home() {
                 <FilterSection
                   selectedCabang={selectedCabang}
                   selectedCategories={selectedCategories}
+                  selectedSummaryStatus={selectedSummaryStatus}
                   articlesPerPage={articlesPerPage}
                   perPageOptions={perPageOptions}
                   onCabangChange={handleCabangChange}
                   onCategoryToggle={handleCategoryToggle}
                   onCategoryReset={handleCategoryReset}
+                  onSummaryStatusChange={handleSummaryStatusChange}
                   onPerPageChange={handlePerPageChange}
                 />
               </div>

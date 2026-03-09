@@ -10,9 +10,11 @@ export interface Article {
   title: string;
   slug: string;
   summary: string;
-  category: string[];      // Categories (array for multiple categories)
+  summaryJson?: Record<string, any>; // Structured LLM summary
+  summaryStatus: string; // e.g. 'done', 'pending', 'failed'
   cabang: string;        // Balikpapan, Makassar, Medan
   publishedAt: string;
+  category: string[];      // Categories (array for multiple categories)
   content?: string;      // Full article content
   author?: string;       // Article author
   image?: string;        // Article cover image / thumbnail
@@ -32,6 +34,7 @@ export interface ApiArticle {
   title: string | null;
   content_text: string | null;
   summary: string | null;
+  summary_json: Record<string, any> | null;
   author: string | null;
   thumbnail_url: string | null;
   published_at: string | null;
@@ -102,6 +105,8 @@ export function mapApiArticle(api: ApiArticle): Article {
     title: api.title || "(Tanpa judul)",
     slug: makeSlug(api.title, api.id),
     summary: summaryText,
+    summaryJson: api.summary_json || undefined,
+    summaryStatus: api.summary_status || 'pending',
     category: api.tags && api.tags.length > 0 ? api.tags : ["General"],  // All tags as array
     cabang: BRANCH_DISPLAY[api.branch_id] || api.branch_id,
     publishedAt: api.published_at || api.scraped_at,

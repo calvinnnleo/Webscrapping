@@ -23,6 +23,7 @@ export interface FetchArticlesParams {
     branchId?: string;
     tag?: string;
     search?: string;
+    summaryStatus?: string;
 }
 
 export interface PaginatedArticles {
@@ -39,7 +40,7 @@ export interface PaginatedArticles {
 export async function fetchArticles(
     params: FetchArticlesParams = {}
 ): Promise<PaginatedArticles> {
-    const { page = 1, pageSize = 20, branchId, tag, search } = params;
+    const { page = 1, pageSize = 20, branchId, tag, search, summaryStatus } = params;
 
     // If there's a search query use the /articles/search endpoint
     if (search && search.trim().length >= 2) {
@@ -78,6 +79,10 @@ export async function fetchArticles(
 
     if (tag) {
         qs.set("tag", tag);
+    }
+
+    if (summaryStatus && summaryStatus !== 'all') {
+        qs.set("summary_status", summaryStatus);
     }
 
     const resp = await fetch(`${BASE}/articles?${qs}`);

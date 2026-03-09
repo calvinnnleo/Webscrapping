@@ -19,22 +19,26 @@ const XIcon = () => (
 interface FilterSectionProps {
   selectedCabang: string;
   selectedCategories: string[];
+  selectedSummaryStatus: string;
   articlesPerPage: number;
   perPageOptions: number[];
   onCabangChange: (cabang: string) => void;
   onCategoryToggle: (category: string) => void;
   onCategoryReset: () => void;
+  onSummaryStatusChange: (status: string) => void;
   onPerPageChange: (value: number) => void;
 }
 
 export function FilterSection({
   selectedCabang,
   selectedCategories,
+  selectedSummaryStatus,
   articlesPerPage,
   perPageOptions,
   onCabangChange,
   onCategoryToggle,
   onCategoryReset,
+  onSummaryStatusChange,
   onPerPageChange,
 }: FilterSectionProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -211,6 +215,45 @@ export function FilterSection({
             Reset Filter Kategori
           </button>
         )}
+      </div>
+
+      <div className="h-px bg-gray-300" />
+
+      {/* FILTER STATUS AI */}
+      <div>
+        <h3 className="font-bold text-lg mb-3 text-gray-900">Status Ringkasan AI:</h3>
+        <div className="flex flex-wrap gap-3">
+          <button
+            onClick={() => onSummaryStatusChange('all')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 text-sm font-bold transition-all ${
+              selectedSummaryStatus === 'all'
+                ? 'border-gray-900 bg-gray-900 text-white'
+                : 'border-gray-300 bg-white text-gray-700 hover:border-gray-500'
+            }`}
+          >
+            Semua
+          </button>
+          <button
+            onClick={() => onSummaryStatusChange('done')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 text-sm font-bold transition-all ${
+              selectedSummaryStatus === 'done'
+                ? 'border-green-600 bg-green-50 text-green-700'
+                : 'border-gray-300 bg-white text-gray-700 hover:border-green-400'
+            }`}
+          >
+            <span className="text-base">🤖</span> Sudah Dirangkum
+          </button>
+          <button
+            onClick={() => onSummaryStatusChange('pending')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 text-sm font-bold transition-all ${
+              selectedSummaryStatus === 'pending'
+                ? 'border-orange-500 bg-orange-50 text-orange-700'
+                : 'border-gray-300 bg-white text-gray-700 hover:border-orange-400'
+            }`}
+          >
+            <span className="text-base">⏳</span> Belum Dirangkum
+          </button>
+        </div>
       </div>
 
       <div className="h-px bg-gray-300" />

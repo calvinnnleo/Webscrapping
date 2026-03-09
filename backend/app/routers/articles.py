@@ -29,6 +29,7 @@ async def list_articles(
     source_id: Optional[str] = None,
     tag: Optional[str] = None,
     status: Optional[str] = None,
+    summary_status: Optional[str] = None,
     local_first: bool = Query(True, description="If true and branch_id is set, prioritize local branch articles"),
     db: Session = Depends(get_db),
 ):
@@ -66,6 +67,14 @@ async def list_articles(
         status_enum = ScrapeStatus(status)
         query = query.where(Article.scrape_status == status_enum)
         count_query = count_query.where(Article.scrape_status == status_enum)
+
+    if summary_status:
+        if summary_status == 'done':
+            query = query.where(Article.summary_status == SummaryStatus.DONE)
+            count_query = count_query.where(Article.summary_status == SummaryStatus.DONE)
+        elif summary_status == 'pending':
+            query = query.where(Article.summary_status != SummaryStatus.DONE)
+            count_query = count_query.where(Article.summary_status != SummaryStatus.DONE)
 
     # Get total count
     total = db.execute(count_query).scalar() or 0

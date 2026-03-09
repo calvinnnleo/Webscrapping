@@ -6,9 +6,7 @@ import { saveViewHistory } from "@/utils/history";
 
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 import { useArticleScroll } from "./hooks";
-import { ARTICLE_CONTENT } from "./constants";
 import { InfoBox, AIBox, MetaBar } from "./components";
-import { ContentRenderer } from "./ContentRenderer";
 import { RelatedArticles } from "./SectionComponents";
 import { WeatherBanner } from "@/components/sections/WeatherBanner";
 
@@ -144,7 +142,7 @@ export function ArticleDetail() {
 
   const infoItems = [
     { label: "Cabang", value: article.cabang },
-    { label: "Sumber", value: `Prokal — ${article.cabang}` },
+    { label: "Sumber", value: article.source_id || article.cabang },
     {
       label: "Diterbitkan",
       value: new Date(article.publishedAt).toLocaleDateString("id-ID", {
@@ -168,7 +166,7 @@ export function ArticleDetail() {
       >
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center gap-6">
           <button
-            onClick={() => navigate("/", { state: { scrollToSection: "articles" } })}
+            onClick={() => navigate(-1)}
             className="border border-[#3A9542] text-[#3A9542] font-bold text-xs tracking-widest uppercase px-5 py-2 bg-transparent transition-all duration-300 hover:bg-[#3A9542] hover:text-white"
           >
             ← Back
@@ -195,8 +193,7 @@ export function ArticleDetail() {
         </div>
 
         <InfoBox items={infoItems} />
-        <AIBox summary={article.summary} />
-        <ContentRenderer blocks={ARTICLE_CONTENT} />
+        <AIBox summary={article.summary} summaryJson={article.summaryJson} summaryStatus={article.summaryStatus} />
 
         <div className="text-center mb-10 mt-20">
           <span className="tag-strip inline-block bg-[#3A9542] text-white px-3 py-0.5 text-xs font-bold tracking-widest uppercase mb-3">
@@ -223,7 +220,7 @@ export function ArticleDetail() {
 
         <div className="text-center mt-16 pt-10 border-t-[3px] border-[#e8f5e9]">
           <button
-            onClick={() => navigate("/", { state: { scrollToSection: "articles" } })}
+            onClick={() => navigate(-1)}
             className="inline-flex items-center gap-4 bg-[#3A9542] text-white border-4 border-[#3A9542] font-black text-sm tracking-widest uppercase px-9 py-3 transition-all duration-300 hover:bg-[#2a7030] hover:border-[#2a7030] hover:shadow-lg hover:-translate-y-0.5"
           >
             ← Kembali ke Artikel
