@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/llm", tags=["LLM Usage"])
+router = APIRouter(prefix="/llm", tags=["LLM Usage"])
 
 # Quota config (shared with llm_client.py via env)
 LLM_TOKEN_LIMIT = int(os.getenv("LLM_TOKEN_LIMIT", "8000"))

@@ -197,6 +197,18 @@ CREATE TABLE global_summaries (
 CREATE INDEX ix_global_summaries_period ON global_summaries (period_start, period_end);
 CREATE INDEX ix_global_summaries_status ON global_summaries (status);
 CREATE INDEX ix_global_summaries_json ON global_summaries USING GIN (summary_json);
+-- 9. Tabel llm_usage (LLM token usage tracking)
+CREATE TABLE IF NOT EXISTS llm_usage (
+    id SERIAL PRIMARY KEY,
+    article_id INTEGER,
+    prompt_tokens INTEGER NOT NULL DEFAULT 0,
+    completion_tokens INTEGER NOT NULL DEFAULT 0,
+    total_tokens INTEGER NOT NULL DEFAULT 0,
+    model_name VARCHAR(100),
+    created_at TIMESTAMP DEFAULT NOW()
+);
+-- Index llm_usage
+CREATE INDEX ix_llm_usage_created_at ON llm_usage (created_at);
 -- ============================================================
 -- Verifikasi: lihat semua tabel yang terbuat
 -- ============================================================

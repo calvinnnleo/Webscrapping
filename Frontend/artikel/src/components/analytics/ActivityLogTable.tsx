@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import type { ActivityLog } from "@/types/analytics";
 import { formatDistanceToNow } from "date-fns";
 import { id } from "date-fns/locale";
@@ -7,6 +8,13 @@ interface ActivityLogTableProps {
 }
 
 export function ActivityLogTable({ logs }: ActivityLogTableProps) {
+  // Real-time tick to update "time ago" string
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const interval = setInterval(() => setTick(t => t + 1), 30000);
+    return () => clearInterval(interval);
+  }, []);
+
   const getStatusColor = (status: ActivityLog["status"]) => {
     switch (status) {
       case "success":
@@ -43,9 +51,6 @@ export function ActivityLogTable({ logs }: ActivityLogTableProps) {
                 Cabang
               </th>
               <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                Model
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                 Tokens
               </th>
               <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
@@ -67,9 +72,6 @@ export function ActivityLogTable({ logs }: ActivityLogTableProps) {
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                   {log.cabang}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 font-mono">
-                  {log.model}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                   {log.tokensUsed > 0 ? log.tokensUsed.toLocaleString() : "-"}

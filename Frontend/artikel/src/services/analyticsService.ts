@@ -96,7 +96,7 @@ export async function fetchLogsSummary(): Promise<LogsSummary> {
 }
 
 export async function fetchSummaryStats(): Promise<SummaryStats> {
-    const resp = await fetch(`${BASE}/api/summaries/stats`);
+    const resp = await fetch(`${BASE}/summaries/stats`);
     if (!resp.ok) throw new Error(`fetchSummaryStats: ${resp.status}`);
     return resp.json();
 }
@@ -138,14 +138,29 @@ function mapScrapeLogToActivity(log: BackendScrapeLog): ActivityLog {
     if (log.level === "ERROR") status = "error";
     else if (log.level === "WARNING") status = "pending";
 
+    // Extract tokens and model if present in the message
+    // Format: LLM Summary: model=..., tokens=...
+    let tokensUsed = 0;
+    let model = "—";
+    
+    if (log.message.includes("tokens=")) {
+        const tokenMatch = log.message.match(/tokens=(\d+)/);
+        if (tokenMatch) tokensUsed = parseInt(tokenMatch[1], 10);
+    }
+    
+    if (log.message.includes("model=")) {
+        const modelMatch = log.message.match(/model=([^,]+)/);
+        if (modelMatch) model = modelMatch[1].trim();
+    }
+
     return {
         id: `log-${log.id}`,
         timestamp: log.created_at,
-        action: `[${log.stage}] ${log.message}`.slice(0, 80),
+        action: log.message.split(", tokens=")[0].split(", model=")[0].slice(0, 100),
         cabang: branchDisplay(log.branch_id),
         status,
-        tokensUsed: 0,       // scrape logs don't track tokens
-        model: "N/A",        // scrape logs don't track model
+        tokensUsed,
+        model,
     };
 }
 
@@ -191,6 +206,7 @@ export interface DashboardStats {
     successRate: number;
     totalErrors: number;
     summaryPending: number;
+    summaryProcessing: number;
     summaryDone: number;
     summaryFailed: number;
     articlesByBranch: { branch: string; count: number }[];
@@ -198,9 +214,9 @@ export interface DashboardStats {
 
 export async function fetchDashboardStats(): Promise<DashboardStats> {
     const [logsSummary, summaryStats, branches] = await Promise.all([
-        fetchLogsSummary().catch(() => null),
-        fetchSummaryStats().catch(() => null),
-        fetchBranches().catch(() => []),
+        fetchLogsSummary().catch(e => { console.error("fetchLogsSummary err:", e); return null; }),
+        fetchSummaryStats().catch(e => { console.error("fetchSummaryStats err:", e); return null; }),
+        fetchBranches().catch(e => { console.error("fetchBranches err:", e); return []; }),
     ]);
 
     return {
@@ -211,6 +227,7 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
         successRate: logsSummary?.success_rate || 0,
         totalErrors: logsSummary?.total_errors || 0,
         summaryPending: summaryStats?.summary_status?.pending || 0,
+        summaryProcessing: summaryStats?.summary_status?.processing || 0,
         summaryDone: summaryStats?.summary_status?.done || 0,
         summaryFailed: summaryStats?.summary_status?.failed || 0,
         articlesByBranch: branches.map((b) => ({
@@ -234,7 +251,19 @@ export interface LLMQuota {
 }
 
 export async function fetchLLMQuota(): Promise<LLMQuota> {
-    const resp = await fetch(`${BASE}/api/llm/quota`);
+    const resp = await fetch(`${BASE}/llm/quota`);
     if (!resp.ok) throw new Error(`fetchLLMQuota: ${resp.status}`);
+    return resp.json();
+}
+
+export async function triggerSummary(tier: string = "articles", provider: string = "gemini", limit: number = 200) {
+    const resp = await fetch(`${BASE}/summaries/trigger`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ tier, provider, batch_size: 5, limit }),
+    });
+    if (!resp.ok) throw new Error(`triggerSummary: ${resp.status}`);
     return resp.json();
 }

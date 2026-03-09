@@ -60,6 +60,20 @@ async def lifespan(app: FastAPI):
             app.state.scheduler = scheduler
         except Exception as e:
             print(f"Warning: Could not start scheduler: {e}")
+
+    # Automatic Cleanup: Reset 'processing' articles to 'pending'
+    try:
+        from sqlalchemy import create_engine, text
+        db_url = os.getenv("DATABASE_URL", "postgresql://postgres:12345@localhost:5432/webscrap")
+        engine = create_engine(db_url)
+        with engine.connect() as conn:
+            res = conn.execute(text("UPDATE articles SET summary_status = 'pending' WHERE summary_status = 'processing'"))
+            conn.commit()
+            if res.rowcount > 0:
+                print(f"Startup: Reset {res.rowcount} stuck articles from 'processing' to 'pending'.")
+        engine.dispose()
+    except Exception as e:
+        print(f"Warning: Could not perform startup cleanup: {e}")
     
     yield
     
@@ -90,7 +104,7 @@ app.include_router(branches_router)
 app.include_router(logs_router)
 app.include_router(weather_router)
 app.include_router(config_admin_router, prefix="/admin", tags=["admin"])
-app.include_router(summary_router, prefix="/api", tags=["summaries"])
+app.include_router(summary_router, tags=["summaries"])
 app.include_router(token_usage_router)
 
 

@@ -12,6 +12,8 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query, BackgroundTasks
 from pydantic import BaseModel
 
+from ..deps import DATABASE_URL
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
@@ -21,7 +23,7 @@ router = APIRouter()
 class SummaryTriggerRequest(BaseModel):
     """Request to trigger summarization."""
     tier: str = "all"  # "articles", "branches", "global", "all"
-    provider: str = "gemini"  # "gemini" or "grok"
+    provider: str = "gemini"  # "gemini" or "groq"
     batch_size: int = 5
     limit: int = 200
 
@@ -34,34 +36,27 @@ class SummaryTriggerResponse(BaseModel):
 
 # ==================== Helper ====================
 
-def _get_db_url() -> str:
-    url = os.getenv("DATABASE_URL")
-    if not url:
-        logger.error("DATABASE_URL not found in environment variables")
-        url = "postgresql://postgres:cubecult@localhost:5432/webscrap"
-    return url
-
-
 def _get_article_repo():
     from ..repository import ArticleRepository
-    return ArticleRepository(_get_db_url())
+    return ArticleRepository(DATABASE_URL)
 
 
 def _get_summary_repo():
     from ..repository import SummaryRepository
-    return SummaryRepository(_get_db_url())
+    return SummaryRepository(DATABASE_URL)
 
 
 def _run_summary_pipeline(tier: str, provider: str, batch_size: int, limit: int):
     """Background task to run summary pipeline."""
     import sys
     from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scraper"))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scraper"))
 
     from summarizer.pipeline import SummaryPipeline, SummaryPipelineConfig
 
     config = SummaryPipelineConfig(
-        database_url=_get_db_url(),
+        database_url=DATABASE_URL,
         llm_provider=provider,
         article_batch_size=batch_size,
         article_fetch_limit=limit,
@@ -93,7 +88,7 @@ def trigger_summary(
     """
     if request.tier not in ("articles", "branches", "global", "all"):
         raise HTTPException(status_code=400, detail=f"Invalid tier: {request.tier}")
-    if request.provider not in ("gemini", "grok"):
+    if request.provider not in ("gemini", "groq"):
         raise HTTPException(status_code=400, detail=f"Invalid provider: {request.provider}")
 
     run_id = f"sum_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}"
@@ -105,6 +100,18 @@ def trigger_summary(
         batch_size=request.batch_size,
         limit=request.limit,
     )
+
+    # Log the trigger event immediately for real-time visibility
+    try:
+        from ..repository import ScrapeLogRepository
+        log_repo = ScrapeLogRepository(DATABASE_URL)
+        log_repo.log_info(
+            run_id=run_id,
+            stage="pipeline_trigger",
+            message=f"[summary_trigger] Mulai proses ringkasan AI ({request.tier}) via {request.provider}"
+        )
+    except Exception as e:
+        logger.warning(f"Failed to log summary trigger: {e}")
 
     return SummaryTriggerResponse(
         status="started",
@@ -118,8 +125,7 @@ def get_summary_stats():
     """Get summary statistics: how many articles pending, done, failed."""
     from sqlalchemy import create_engine, text as sa_text
 
-    db_url = _get_db_url()
-    engine = create_engine(db_url, pool_pre_ping=True)
+    engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 
     try:
         with engine.connect() as conn:

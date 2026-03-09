@@ -19,6 +19,7 @@ import {
   fetchActivityLogs,
   fetchRunStats,
   fetchLLMQuota,
+  triggerSummary,
   type DashboardStats,
   type BackendRunStats,
   type LLMQuota,
@@ -35,9 +36,8 @@ export function Analytics() {
   const [loading, setLoading] = useState(true);
 
   // Load data from backend
-  // Endpoints: /logs/stats/summary, /api/summaries/stats, /branches, /logs, /logs/runs, /api/llm/quota
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (isSilent = false) => {
+    if (!isSilent) setLoading(true);
     try {
       const [stats, logs, runs, quota] = await Promise.all([
         fetchDashboardStats(),
@@ -53,13 +53,27 @@ export function Analytics() {
     } catch (err) {
       console.error("Analytics API error:", err);
     } finally {
-      setLoading(false);
+      if (!isSilent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     loadData();
+
+    // Auto polling every 10 seconds for "real-time" feel
+    const interval = setInterval(() => {
+      loadData(true);
+    }, 10000);
+
+    return () => clearInterval(interval);
   }, [loadData]);
+
+  // Detect live activity (LLM Batch Processing)
+  const liveBatchLog = activityLogs.find(
+    (log) =>
+      (log.action.includes("[llm_batch]") || log.action.includes("[summary_trigger]")) &&
+      new Date().getTime() - new Date(log.timestamp).getTime() < 5 * 60 * 1000, // Last 5 mins
+  );
 
   // Recent logs for the small table
   const recentLogs = activityLogs.slice(0, 5);
@@ -75,25 +89,109 @@ export function Analytics() {
               Monitoring scraping, LLM summarization, dan aktivitas sistem
             </p>
           </div>
-          <button
-            onClick={loadData}
-            disabled={loading}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-all"
-          >
-            {loading ? "Loading..." : "Refresh"}
-          </button>
+          <div className="flex items-center gap-4">
+            {loading && (
+              <div className="flex items-center gap-2 text-blue-600 text-sm font-medium animate-pulse">
+                <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
+                Updating...
+              </div>
+            )}
+            <button
+              onClick={async () => {
+                if (window.confirm("Mulai proses ringkasan AI untuk 50 artikel pending?")) {
+                  try {
+                    setLoading(true);
+                    await triggerSummary("articles", "groq", 50);
+                    alert("Pipeline ringkasan berhasil dimulai di background.");
+                    loadData();
+                  } catch (err) {
+                    alert("Gagal memulai ringkasan: " + err);
+                  } finally {
+                    setLoading(false);
+                  }
+                }
+              }}
+              disabled={loading}
+              className="px-4 py-2 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 disabled:opacity-50 transition-all"
+            >
+              Mulai Ringkasan AI
+            </button>
+            <button
+              onClick={() => loadData()}
+              disabled={loading}
+              className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-all"
+            >
+              Refresh
+            </button>
+          </div>
         </div>
 
-        {/* ============ OVERVIEW STAT CARDS ============ */}
-        {/* Source: /logs/stats/summary + /api/summaries/stats */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        {/* ============ LIVE ACTIVITY BANNER ============ */}
+        {liveBatchLog && (
+          <div className="mb-8 bg-blue-600 text-white p-4 rounded-xl shadow-lg animate-pulse flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="bg-white p-2 rounded-lg">
+                <svg
+                  className="w-6 h-6 text-blue-600 animate-spin"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <circle
+                    className="opacity-25"
+                    cx="12"
+                    cy="12"
+                    r="10"
+                    stroke="currentColor"
+                    strokeWidth="4"
+                  ></circle>
+                  <path
+                    className="opacity-75"
+                    fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                  ></path>
+                </svg>
+              </div>
+              <div>
+                <p className="font-bold text-lg">
+                  Aktivitas LLM Sedang Berjalan
+                </p>
+                <p className="text-blue-100 italic text-sm">
+                  {liveBatchLog.action.replace("[llm_batch] ", "").replace("[summary_trigger] ", "")}
+                </p>
+              </div>
+            </div>
+            <div className="hidden md:block text-right">
+              <span className="px-3 py-1 bg-blue-500 rounded-full text-xs font-bold uppercase tracking-wider">
+                Live Status
+              </span>
+            </div>
+          </div>
+        )}
+
+  <div className="mb-10">
+    <h3 className="text-xl font-semibold mb-4 text-gray-800 flex items-center gap-2">
+      <div className="w-1.5 h-6 bg-blue-600 rounded-full"></div>
+      Overview Pipeline
+    </h3>
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <StatCard
             title="Total Artikel"
             value={dashStats?.totalArticles.toLocaleString() || "—"}
             subtitle="Di database"
             icon={
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z" />
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"
+                />
               </svg>
             }
           />
@@ -103,11 +201,28 @@ export function Analytics() {
             value={dashStats?.totalRuns.toLocaleString() || "—"}
             subtitle={`${dashStats?.completedRuns || 0} berhasil, ${dashStats?.failedRuns || 0} gagal`}
             icon={
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                />
               </svg>
             }
-            trend={dashStats?.successRate ? { value: dashStats.successRate, isPositive: dashStats.successRate > 50 } : undefined}
+            trend={
+              dashStats?.successRate
+                ? {
+                    value: dashStats.successRate,
+                    isPositive: dashStats.successRate > 50,
+                  }
+                : undefined
+            }
           />
 
           <StatCard
@@ -115,8 +230,18 @@ export function Analytics() {
             value={dashStats?.summaryDone.toLocaleString() || "—"}
             subtitle={`${dashStats?.summaryPending || 0} pending`}
             icon={
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M13 10V3L4 14h7v7l9-11h-7z"
+                />
               </svg>
             }
           />
@@ -126,12 +251,24 @@ export function Analytics() {
             value={dashStats?.totalErrors.toLocaleString() || "0"}
             subtitle="Scrape errors"
             icon={
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"
+                />
               </svg>
             }
           />
-        </div>
+    </div>
+  </div>
+
 
         {/* ============ ARTICLES BY BRANCH (Pie) + SUMMARY STATUS + LLM QUOTA ============ */}
         {/* Source: /branches + /api/summaries/stats + /api/llm/quota */}
@@ -152,16 +289,23 @@ export function Analytics() {
                       nameKey="branch"
                       label={(props: any) => `${props.branch}: ${props.count}`}
                     >
-                      {dashStats.articlesByBranch.map((_entry: any, index: number) => (
-                        <Cell key={index} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                      ))}
+                      {dashStats.articlesByBranch.map(
+                        (_entry: any, index: number) => (
+                          <Cell
+                            key={index}
+                            fill={PIE_COLORS[index % PIE_COLORS.length]}
+                          />
+                        ),
+                      )}
                     </Pie>
                     <Tooltip />
                     <Legend />
                   </PieChart>
                 </ResponsiveContainer>
               ) : (
-                <p className="text-gray-500 text-center py-12">Belum ada data</p>
+                <p className="text-gray-500 text-center py-12">
+                  Belum ada data
+                </p>
               )}
             </div>
 
@@ -172,43 +316,79 @@ export function Analytics() {
                 <div>
                   <div className="flex justify-between text-sm mb-2">
                     <span className="font-medium">Selesai</span>
-                    <span className="font-bold text-green-600">{dashStats.summaryDone}</span>
+                    <span className="font-bold text-green-600">
+                      {dashStats.summaryDone}
+                    </span>
                   </div>
                   <div className="w-full bg-gray-200 rounded-full h-4">
                     <div
                       className="bg-green-500 h-4 rounded-full transition-all"
-                      style={{ width: `${dashStats.totalArticles > 0 ? (dashStats.summaryDone / dashStats.totalArticles * 100) : 0}%` }}
+                      style={{
+                        width: `${dashStats.totalArticles > 0 ? (dashStats.summaryDone / dashStats.totalArticles) * 100 : 0}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <div className="flex justify-between text-sm mb-2">
+                    <span className="font-medium text-gray-900">Processing</span>
+                    <span className="font-bold text-gray-900">
+                      {dashStats.summaryProcessing}
+                    </span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-4">
+                    <div
+                      className="bg-blue-500 h-4 rounded-full transition-all"
+                      style={{
+                        width: `${dashStats.totalArticles > 0 ? (dashStats.summaryProcessing / dashStats.totalArticles) * 100 : 0}%`,
+                      }}
                     />
                   </div>
                 </div>
                 <div>
                   <div className="flex justify-between text-sm mb-2">
                     <span className="font-medium">Pending</span>
-                    <span className="font-bold text-yellow-600">{dashStats.summaryPending}</span>
+                    <span className="font-bold text-yellow-600">
+                      {dashStats.summaryPending}
+                    </span>
                   </div>
                   <div className="w-full bg-gray-200 rounded-full h-4">
                     <div
                       className="bg-yellow-500 h-4 rounded-full transition-all"
-                      style={{ width: `${dashStats.totalArticles > 0 ? (dashStats.summaryPending / dashStats.totalArticles * 100) : 0}%` }}
+                      style={{
+                        width: `${dashStats.totalArticles > 0 ? (dashStats.summaryPending / dashStats.totalArticles) * 100 : 0}%`,
+                      }}
                     />
                   </div>
                 </div>
                 <div>
                   <div className="flex justify-between text-sm mb-2">
                     <span className="font-medium">Gagal / Skip</span>
-                    <span className="font-bold text-red-600">{dashStats.summaryFailed}</span>
+                    <span className="font-bold text-red-600">
+                      {dashStats.summaryFailed}
+                    </span>
                   </div>
                   <div className="w-full bg-gray-200 rounded-full h-4">
                     <div
                       className="bg-red-500 h-4 rounded-full transition-all"
-                      style={{ width: `${dashStats.totalArticles > 0 ? (dashStats.summaryFailed / dashStats.totalArticles * 100) : 0}%` }}
+                      style={{
+                        width: `${dashStats.totalArticles > 0 ? (dashStats.summaryFailed / dashStats.totalArticles) * 100 : 0}%`,
+                      }}
                     />
                   </div>
                 </div>
 
                 <div className="pt-4 border-t text-sm text-gray-600 space-y-1">
-                  <p>Total artikel di DB: <span className="font-bold">{dashStats.totalArticles.toLocaleString()}</span></p>
-                  <p>Provider LLM: <span className="font-bold">Gemini / Groq</span></p>
+                  <p>
+                    Total artikel di DB:{" "}
+                    <span className="font-bold">
+                      {dashStats.totalArticles.toLocaleString()}
+                    </span>
+                  </p>
+                  <p>
+                    Provider LLM:{" "}
+                    <span className="font-bold">Gemini / Groq</span>
+                  </p>
                 </div>
               </div>
             </div>
@@ -221,28 +401,47 @@ export function Analytics() {
                   <div className="flex justify-between text-sm mb-2">
                     <span className="font-medium">Terpakai</span>
                     <span className="font-bold text-blue-600">
-                      {llmQuota?.used.toLocaleString() || 0} / {llmQuota?.limit.toLocaleString() || "—"}
+                      {llmQuota?.used.toLocaleString() || 0} /{" "}
+                      {llmQuota?.limit.toLocaleString() || "—"}
                     </span>
                   </div>
                   <div className="w-full bg-gray-200 rounded-full h-4">
                     <div
-                      className={`h-4 rounded-full transition-all ${!llmQuota ? "bg-gray-400" :
-                        (llmQuota.used / llmQuota.limit) > 0.9 ? "bg-red-500" :
-                          (llmQuota.used / llmQuota.limit) > 0.7 ? "bg-yellow-500" :
-                            "bg-blue-500"
-                        }`}
-                      style={{ width: `${llmQuota ? Math.min((llmQuota.used / llmQuota.limit) * 100, 100) : 0}%` }}
+                      className={`h-4 rounded-full transition-all ${
+                        !llmQuota
+                          ? "bg-gray-400"
+                          : llmQuota.used / llmQuota.limit > 0.9
+                            ? "bg-red-500"
+                            : llmQuota.used / llmQuota.limit > 0.7
+                              ? "bg-yellow-500"
+                              : "bg-blue-500"
+                      }`}
+                      style={{
+                        width: `${llmQuota ? Math.min((llmQuota.used / llmQuota.limit) * 100, 100) : 0}%`,
+                      }}
                     />
                   </div>
                 </div>
 
                 <div className="pt-4 border-t text-sm text-gray-600 space-y-1">
-                  <p>Sisa Kuota: <span className="font-bold text-green-600">
-                    {llmQuota?.remaining.toLocaleString() || "—"}
-                  </span> tokens</p>
-                  <p>Siklus Reset: <span className="font-bold">{llmQuota?.cycle_days || 0} Hari</span></p>
+                  <p>
+                    Sisa Kuota:{" "}
+                    <span className="font-bold text-green-600">
+                      {llmQuota?.remaining.toLocaleString() || "—"}
+                    </span>{" "}
+                    tokens
+                  </p>
+                  <p>
+                    Siklus Reset:{" "}
+                    <span className="font-bold">
+                      {llmQuota?.cycle_days || 0} Hari
+                    </span>
+                  </p>
                   <p className="text-xs text-gray-400 mt-2">
-                    Reset berikutnya: {llmQuota ? new Date(llmQuota.reset_at).toLocaleString('id-ID') : "—"}
+                    Reset berikutnya:{" "}
+                    {llmQuota
+                      ? new Date(llmQuota.reset_at).toLocaleString("id-ID")
+                      : "—"}
                   </p>
                 </div>
               </div>
@@ -264,33 +463,67 @@ export function Analytics() {
               <table className="w-full">
                 <thead className="bg-gray-50 border-b">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Run ID</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Branch</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Source</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">URLs Found</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Valid</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Failed</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Duration</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Status</th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">
+                      Run ID
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">
+                      Branch
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">
+                      Source
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">
+                      URLs Found
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">
+                      Valid
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">
+                      Failed
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">
+                      Duration
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">
+                      Status
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
                   {runStats.slice(0, 20).map((run: BackendRunStats) => (
-                    <tr key={run.run_id} className="hover:bg-gray-50 transition-colors">
-                      <td className="px-6 py-4 text-sm font-mono text-gray-600">{run.run_id.slice(0, 16)}…</td>
+                    <tr
+                      key={run.run_id}
+                      className="hover:bg-gray-50 transition-colors"
+                    >
+                      <td className="px-6 py-4 text-sm font-mono text-gray-600">
+                        {run.run_id.slice(0, 16)}…
+                      </td>
                       <td className="px-6 py-4 text-sm">{run.branch_id}</td>
                       <td className="px-6 py-4 text-sm">{run.source_id}</td>
-                      <td className="px-6 py-4 text-sm">{run.urls_discovered}</td>
-                      <td className="px-6 py-4 text-sm font-semibold text-green-600">{run.articles_valid}</td>
-                      <td className="px-6 py-4 text-sm font-semibold text-red-600">{run.articles_failed}</td>
-                      <td className="px-6 py-4 text-sm">{run.duration_seconds ? `${Math.round(run.duration_seconds)}s` : "—"}</td>
+                      <td className="px-6 py-4 text-sm">
+                        {run.urls_discovered}
+                      </td>
+                      <td className="px-6 py-4 text-sm font-semibold text-green-600">
+                        {run.articles_valid}
+                      </td>
+                      <td className="px-6 py-4 text-sm font-semibold text-red-600">
+                        {run.articles_failed}
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        {run.duration_seconds
+                          ? `${Math.round(run.duration_seconds)}s`
+                          : "—"}
+                      </td>
                       <td className="px-6 py-4">
-                        <span className={`px-3 py-1 text-xs font-semibold rounded-full border ${run.status === "completed"
-                          ? "bg-green-100 text-green-700 border-green-200"
-                          : run.status === "failed"
-                            ? "bg-red-100 text-red-700 border-red-200"
-                            : "bg-yellow-100 text-yellow-700 border-yellow-200"
-                          }`}>
+                        <span
+                          className={`px-3 py-1 text-xs font-semibold rounded-full border ${
+                            run.status === "completed"
+                              ? "bg-green-100 text-green-700 border-green-200"
+                              : run.status === "failed"
+                                ? "bg-red-100 text-red-700 border-red-200"
+                                : "bg-yellow-100 text-yellow-700 border-yellow-200"
+                          }`}
+                        >
                           {run.status}
                         </span>
                       </td>
@@ -314,6 +547,6 @@ export function Analytics() {
 
         <ScrollToTopButton />
       </div>
-    </div >
+    </div>
   );
 }

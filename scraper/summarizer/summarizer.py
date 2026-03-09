@@ -150,10 +150,14 @@ class ArticleSummarizer:
         prompt = self.prompt.batch_articles(batch_data)
         result = self.llm.generate_json(prompt, self.prompt.system())
 
-        # Parse results
-        results_list = result.get("results", [])
-        if not results_list and isinstance(result, list):
+        # Parse results — handle both dict and direct list output
+        if isinstance(result, dict):
+            results_list = result.get("results", [])
+        elif isinstance(result, list):
             results_list = result
+        else:
+            logger.warning(f"Unexpected LLM response type: {type(result)}")
+            results_list = []
 
         output = []
         for item in results_list:

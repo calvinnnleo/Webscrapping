@@ -137,7 +137,7 @@ class GeminiProvider(LLMProvider):
         model: str = "gemini-2.0-flash",
         max_tokens: int = 2048,
         temperature: float = 0.3,
-        requests_per_minute: int = 15,  # Free tier: 15 RPM
+        requests_per_minute: int = 10,  # Free tier safe: 10 RPM
     ):
         api_key = api_key or os.getenv("GEMINI_API_KEY", "")
         if not api_key:
@@ -208,7 +208,7 @@ class GroqProvider(LLMProvider):
         model: str = "openai/gpt-oss-20b",
         max_tokens: int = 2048,
         temperature: float = 0.3,
-        requests_per_minute: int = 30,
+        requests_per_minute: int = 15, # Lowered from 30 for stability
     ):
         api_key = api_key or os.getenv("GROQ_API_KEY", "")
         if not api_key:

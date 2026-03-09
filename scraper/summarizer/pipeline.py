@@ -40,7 +40,7 @@ class SummaryPipelineConfig:
     database_url: str
 
     # LLM Settings
-    llm_provider: str = "gemini"  # "gemini" or "grok"
+    llm_provider: str = "gemini"  # "gemini" or "groq"
     llm_api_key: Optional[str] = None  # reads from env if not set
     llm_model: Optional[str] = None  # uses provider default if not set
 
@@ -58,7 +58,7 @@ class SummaryPipelineConfig:
 
     # Limits
     max_retries_per_article: int = 2
-    requests_per_minute: int = 15  # rate limit
+    requests_per_minute: int = 10  # rate limit (lowered from 15 to avoid errors)
 
     # Feature flags
     run_article_summaries: bool = True
@@ -190,7 +190,7 @@ class SummaryPipeline:
         # Tier 1: Article summaries
         if self.config.run_article_summaries:
             try:
-                result.article_stats = self.run_article_summaries()
+                result.article_stats = self.run_article_summaries(run_id=result.run_id)
             except Exception as e:
                 error_msg = f"Article summaries failed: {str(e)}"
                 logger.error(error_msg)
@@ -223,7 +223,7 @@ class SummaryPipeline:
 
     # ==================== Tier 1: Article Summaries ====================
 
-    def run_article_summaries(self) -> SummaryStats:
+    def run_article_summaries(self, run_id: Optional[str] = None) -> SummaryStats:
         """
         Summarize all pending articles.
 
@@ -234,8 +234,10 @@ class SummaryPipeline:
         from sqlalchemy import create_engine, text
 
         logger.info("=" * 40)
-        logger.info("Tier 1: Article Summaries")
+        logger.info(f"Tier 1: Article Summaries | Run: {run_id}")
         logger.info("=" * 40)
+
+        run_id = run_id or f"sum_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}"
 
         # Fetch pending articles
         articles = self.article_repo.get_pending_summary_articles(
@@ -477,6 +479,14 @@ class SummaryPipeline:
 
         if _cycle_used >= LLM_TOKEN_LIMIT:
             logger.warning("⚠️  Token quota already exceeded! Skipping summarization.")
+            # Log to dashboard
+            _log_activity(
+                0,
+                "LLM Quota Exceeded (Skip)",
+                "error",
+                f"Kuota harian ({LLM_TOKEN_LIMIT}) sudah habis. Silakan coba kembali besok atau naikkan limit.",
+                stage="llm_quota"
+            )
             # Revert articles back to pending
             for article in articles:
                 self.article_repo.mark_article_summary_status(
@@ -524,12 +534,20 @@ class SummaryPipeline:
                         f"Stopping pipeline."
                     )
                     _quota_exceeded = True
+                    # Log explicitly to the dashboard
+                    _log_activity(
+                        0,
+                        "LLM Quota Reached",
+                        "error",
+                        f"Limit harian ({LLM_TOKEN_LIMIT}) tercapai. Sisa artikel dikembalikan ke antrian.",
+                        stage="llm_quota"
+                    )
 
             except Exception as e:
                 logger.warning(f"Failed to log token usage: {e}")
 
         def _log_activity(article_id: int, action: str, status: str, detail: str = "",
-                          branch_id: str = None):
+                          branch_id: str = None, stage: str = "llm_summary"):
             """Write an activity entry to the scrape_logs table."""
             try:
                 with _engine.connect() as conn:
@@ -540,10 +558,10 @@ class SummaryPipeline:
                             VALUES (:run, :src, :branch, :stage, :lvl, :msg, NOW())
                         """),
                         {
-                            "run": f"summary_{datetime.utcnow().strftime('%Y%m%d')}",
+                            "run": run_id,
                             "src": f"article_{article_id}",
                             "branch": branch_id,
-                            "stage": "llm_summary",
+                            "stage": stage,
                             "lvl": "INFO" if status == "success" else "ERROR",
                             "msg": f"{action}: {detail}" if detail else action,
                         },
@@ -594,8 +612,22 @@ class SummaryPipeline:
         # Process with batching + quota check between batches
         stats = SummaryStats(total=len(articles))
         batch_size = self.article_summarizer.batch_size
+        total_batches = (len(articles) + batch_size - 1) // batch_size
 
         for i in range(0, len(articles), batch_size):
+            batch_idx = (i // batch_size) + 1
+            batch = articles[i : i + batch_size]
+            
+            # Log current batch progress to DB for frontend
+            _log_activity(
+                0, # 0 means systemic/batch log
+                "LLM Batch Status",
+                "success",
+                f"Memproses batch {batch_idx}/{total_batches} ({len(batch)} artikel)...",
+                branch_id=None,
+                stage="llm_batch"
+            )
+            
             if _quota_exceeded:
                 # Mark remaining articles back to pending
                 remaining = articles[i:]

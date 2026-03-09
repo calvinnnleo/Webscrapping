@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import type { ActivityLog } from "@/types/analytics";
 import { formatDistanceToNow, format } from "date-fns";
 import { id } from "date-fns/locale";
@@ -15,6 +15,13 @@ export function FullActivityLog({ logs }: FullActivityLogProps) {
   const [sortBy, setSortBy] = useState<"timestamp" | "tokens">("timestamp");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   
+  // Real-time tick to update "time ago" string
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const interval = setInterval(() => setTick(t => t + 1), 30000);
+    return () => clearInterval(interval);
+  }, []);
+
   const itemsPerPage = 20;
 
   const getStatusColor = (status: ActivityLog["status"]) => {
@@ -44,8 +51,7 @@ export function FullActivityLog({ logs }: FullActivityLogProps) {
       filtered = filtered.filter(
         (log) =>
           log.action.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          log.cabang.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          log.model.toLowerCase().includes(searchQuery.toLowerCase())
+          log.cabang.toLowerCase().includes(searchQuery.toLowerCase())
       );
     }
 
@@ -239,9 +245,6 @@ export function FullActivityLog({ logs }: FullActivityLogProps) {
               <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
                 Cabang
               </th>
-              <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
-                Model
-              </th>
               <th 
                 className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider cursor-pointer hover:bg-gray-200 transition-colors"
                 onClick={() => handleSort("tokens")}
@@ -286,9 +289,6 @@ export function FullActivityLog({ logs }: FullActivityLogProps) {
                     <span className="px-2 py-1 bg-gray-100 rounded font-medium">
                       {log.cabang}
                     </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 font-mono">
-                    {log.model}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm">
                     <span className="font-semibold">
