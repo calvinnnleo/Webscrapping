@@ -3,6 +3,7 @@ import type { Article } from "@/types/Article";
 interface InfoItem {
   label: string;
   value: string;
+  url?: string;
 }
 
 const InfoBox = ({ items }: { items: InfoItem[] }) => (
@@ -13,7 +14,22 @@ const InfoBox = ({ items }: { items: InfoItem[] }) => (
           <p className="text-xs font-black uppercase tracking-widest mb-2 text-[#3A9542]">
             {item.label}
           </p>
-          <p className="font-bold text-lg text-[#1a1f1a]">{item.value}</p>
+          <div className="font-bold text-lg text-[#1a1f1a] truncate">
+            {item.url ? (
+              <a 
+                href={item.url} 
+                target="_blank" 
+                rel="noopener noreferrer" 
+                className="hover:text-[#3A9542] hover:underline transition-colors flex items-center gap-1 inline-flex"
+                title="Buka artikel asli"
+              >
+                <span className="truncate max-w-[200px] md:max-w-[250px] inline-block">{item.value}</span>
+                <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+              </a>
+            ) : (
+              item.value
+            )}
+          </div>
         </div>
       ))}
     </div>

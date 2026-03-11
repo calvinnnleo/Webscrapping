@@ -142,7 +142,7 @@ export function ArticleDetail() {
 
   const infoItems = [
     { label: "Cabang", value: article.cabang },
-    { label: "Sumber", value: article.source_id || article.cabang },
+    { label: "Sumber", value: article.source_id || article.cabang, url: article.url },
     {
       label: "Diterbitkan",
       value: new Date(article.publishedAt).toLocaleDateString("id-ID", {
