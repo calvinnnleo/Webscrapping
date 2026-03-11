@@ -8,7 +8,10 @@ import { ArticleResults } from "@/components/articles/ArticleResults";
 import { WeatherBanner } from "@/components/sections/WeatherBanner";
 import { FilterSection } from "@/components/sections/FilterSection";
 import { SearchSection } from "@/components/sections/SearchSection";
+import { SummaryBanner } from "@/components/sections/SummaryBanner";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
+import { fetchGlobalSummaries, fetchBranchSummaries } from "@/services/articleService";
+import type { AggregatedSummary } from "@/services/articleService";
 
 /** Map BMKG weather_desc to the condition keys WeatherBanner understands */
 function mapCondition(desc: string | null): string {
@@ -290,6 +293,25 @@ export function Home() {
       .catch(() => { });
   }, []);
 
+  // ── Backend: Aggregated Summaries (Branch / Global) ──
+  const [activeSummary, setActiveSummary] = useState<AggregatedSummary | null>(null);
+  const [isSummaryLoading, setIsSummaryLoading] = useState(false);
+
+  useEffect(() => {
+    setIsSummaryLoading(true);
+    if (selectedCabang === "Semua Cabang") {
+      fetchGlobalSummaries(1)
+        .then(res => setActiveSummary(res.length > 0 ? res[0] : null))
+        .catch(() => setActiveSummary(null))
+        .finally(() => setIsSummaryLoading(false));
+    } else {
+      fetchBranchSummaries(selectedCabang, 1)
+        .then(res => setActiveSummary(res.length > 0 ? res[0] : null))
+        .catch(() => setActiveSummary(null))
+        .finally(() => setIsSummaryLoading(false));
+    }
+  }, [selectedCabang]);
+
   const scrollToArticles = () => {
     articlesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -396,6 +418,14 @@ export function Home() {
             <WeatherBanner
               selectedCabang={selectedCabang}
               {...(weatherData.length > 0 ? { weatherData } : {})}
+            />
+
+            {/* Summary Banner */}
+            <SummaryBanner 
+              summary={activeSummary}
+              isLoading={isSummaryLoading}
+              type={selectedCabang === "Semua Cabang" ? "global" : "branch"}
+              branchName={selectedCabang !== "Semua Cabang" ? selectedCabang : undefined}
             />
 
             {/* Filter Toggle Bar */}

@@ -17,8 +17,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/llm", tags=["LLM Usage"])
 
 # Quota config (shared with llm_client.py via env)
-LLM_TOKEN_LIMIT = int(os.getenv("LLM_TOKEN_LIMIT", "8000"))
-LLM_CYCLE_DAYS = int(os.getenv("LLM_CYCLE_DAYS", "2"))
+LLM_TOKEN_LIMIT = int(os.getenv("LLM_TOKEN_LIMIT", "50000"))
+LLM_CYCLE_DAYS = int(os.getenv("LLM_CYCLE_DAYS", "1"))
 
 
 # ==================== Schemas ====================
@@ -93,8 +93,18 @@ async def get_quota():
     engine = _get_db_engine()
     from sqlalchemy import text
 
-    cycle_start = datetime.utcnow() - timedelta(days=LLM_CYCLE_DAYS)
-    reset_at = cycle_start + timedelta(days=LLM_CYCLE_DAYS)
+    # Compute cycle boundaries based on 08:00 WIB (01:00 UTC) daily reset
+    now_utc = datetime.utcnow()
+    # Today's reset point: 01:00 UTC = 08:00 WIB
+    today_reset = now_utc.replace(hour=1, minute=0, second=0, microsecond=0)
+    if now_utc < today_reset:
+        # Before 08:00 WIB → current cycle started yesterday at 08:00 WIB
+        cycle_start = today_reset - timedelta(days=LLM_CYCLE_DAYS)
+        reset_at = today_reset
+    else:
+        # After 08:00 WIB → current cycle started today at 08:00 WIB
+        cycle_start = today_reset
+        reset_at = today_reset + timedelta(days=LLM_CYCLE_DAYS)
 
     try:
         with engine.connect() as conn:

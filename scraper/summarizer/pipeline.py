@@ -49,7 +49,7 @@ class SummaryPipelineConfig:
     article_fetch_limit: int = 400  # max articles per run (increased for clustering scope)
 
     # Periods
-    article_period_days: int = 3  # summarize articles every N days
+    article_period_days: int = 1  # summarize articles every N days
     branch_period_days: int = 7  # branch summary period (weekly)
     global_period_days: int = 7  # global summary period (weekly)
 
@@ -424,9 +424,90 @@ class SummaryPipeline:
                             
                     merged_articles.append(main_article)
             
-            logger.info(f"Clustering finished: {clustered_skipped_count} identical articles skipped. {len(merged_articles)} independent topics remaining.")
+            logger.info(f"Per-branch clustering finished: {clustered_skipped_count} identical articles skipped. {len(merged_articles)} independent topics remaining.")
             articles = merged_articles
-            
+
+            # ---- CROSS-BRANCH CLUSTERING ----
+            # Find articles with similar titles across DIFFERENT branches and link them
+            if len(articles) > 1 and len(branch_clusters) > 1:
+                logger.info("Starting CROSS-BRANCH TF-IDF clustering...")
+                cross_titles = [a.title or "No Title" for a in articles]
+                cross_branch_ids = [getattr(a, "branch_id", "GLOBAL") for a in articles]
+
+                try:
+                    xb_vectorizer = TfidfVectorizer(stop_words=None, max_features=5000)
+                    xb_matrix = xb_vectorizer.fit_transform(cross_titles)
+                    xb_sim = cosine_similarity(xb_matrix)
+
+                    xb_visited = set()
+                    cross_linked = 0
+                    final_articles = []
+
+                    for i in range(len(articles)):
+                        if i in xb_visited:
+                            continue
+
+                        xb_visited.add(i)
+                        main_art = articles[i]
+                        main_branch = cross_branch_ids[i]
+
+                        # Find similar articles from OTHER branches
+                        cross_matches = []
+                        for j in range(i + 1, len(articles)):
+                            if j in xb_visited:
+                                continue
+                            if cross_branch_ids[j] == main_branch:
+                                continue  # skip same branch (already handled)
+                            if xb_sim[i][j] > 0.50:  # cross-branch threshold
+                                cross_matches.append(j)
+                                xb_visited.add(j)
+
+                        if cross_matches:
+                            related = _get_related(main_art)
+                            merged_text = main_art.clean_text or ""
+
+                            for idx in cross_matches:
+                                dup_art = articles[idx]
+                                related.append({
+                                    "id": dup_art.id,
+                                    "url": dup_art.url,
+                                    "title": dup_art.title,
+                                    "source_name": dup_art.source.name if dup_art.source else "Unknown",
+                                    "branch": getattr(dup_art, "branch_id", "?"),
+                                })
+                                merged_text += f"\n\n--- CABANG: {getattr(dup_art, 'branch_id', '?')} | SUMBER: {dup_art.source.name if dup_art.source else 'Lainnya'} ---\n"
+                                merged_text += dup_art.clean_text or ""
+
+                                # Mark as clustered
+                                self.article_repo.mark_article_summary_status(
+                                    dup_art.id, SummaryStatus.SKIPPED_CLUSTERED
+                                )
+                                cross_linked += 1
+
+                            main_art.clean_text = merged_text
+                            main_art.related_sources = {"sources": related}
+                            try:
+                                with _engine.connect() as conn:
+                                    conn.execute(
+                                        text("UPDATE articles SET related_sources = :rs WHERE id = :aid"),
+                                        {"rs": json.dumps({"sources": related}), "aid": main_art.id}
+                                    )
+                                    conn.commit()
+                            except Exception as ee:
+                                logger.error(f"Failed to save cross-branch related_sources: {ee}")
+
+                            logger.info(f"Cross-branch cluster: '{main_art.title[:40]}' linked with {len(cross_matches)} articles from other branches")
+
+                        final_articles.append(main_art)
+
+                    logger.info(f"Cross-branch clustering done: {cross_linked} articles merged. {len(final_articles)} remaining.")
+                    articles = final_articles
+
+                except ValueError:
+                    logger.warning("Cross-branch TF-IDF failed (empty vocabulary). Skipping.")
+                except Exception as e:
+                    logger.warning(f"Cross-branch clustering failed: {e}")
+
         except ImportError:
             logger.warning("scikit-learn not installed. Skipping TF-IDF clustering.")
         except Exception as e:
@@ -444,8 +525,8 @@ class SummaryPipeline:
 
         # ---- QUOTA GUARD ----
         import os
-        LLM_TOKEN_LIMIT = int(os.getenv("LLM_TOKEN_LIMIT", "8000"))
-        LLM_CYCLE_DAYS = int(os.getenv("LLM_CYCLE_DAYS", "2"))
+        LLM_TOKEN_LIMIT = int(os.getenv("LLM_TOKEN_LIMIT", "100000"))
+        LLM_CYCLE_DAYS = int(os.getenv("LLM_CYCLE_DAYS", "1"))
 
         # Check how many tokens have already been used in the current cycle
         cycle_start = datetime.utcnow() - timedelta(days=LLM_CYCLE_DAYS)
@@ -474,6 +555,7 @@ class SummaryPipeline:
 
         _tokens_this_run = 0  # accumulator for this run
         _quota_exceeded = False
+        _last_batch_tokens = 0  # Track the last batch's token count for activity display
 
         logger.info(f"Token quota: {_cycle_used}/{LLM_TOKEN_LIMIT} used in current cycle ({LLM_CYCLE_DAYS}d)")
 
@@ -496,12 +578,24 @@ class SummaryPipeline:
             return SummaryStats(total=len(articles), skipped=len(articles))
 
         def _log_token_usage(article_id: int):
-            """Write token usage from the last LLM call to the llm_usage table."""
-            nonlocal _tokens_this_run, _quota_exceeded
+            """Write token usage from the last LLM call to the llm_usage table.
+            Returns the tokens logged (>0 for first article in batch, 0 for rest)."""
+            nonlocal _tokens_this_run, _quota_exceeded, _last_batch_tokens
             try:
                 usage = getattr(self.llm, "last_usage", None)
                 if not usage or usage.get("total_tokens", 0) == 0:
-                    return
+                    return 0  # Already logged by first article in this batch
+
+                tokens_used = usage.get("total_tokens", 0)
+
+                # IMPORTANT: Reset last_usage immediately to prevent duplicate counting!
+                # In batch mode, on_success is called N times per batch but last_usage
+                # only reflects 1 API call. Without reset, same tokens get counted N times.
+                self.llm.last_usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+
+                # Store for activity log display (all articles in batch show this)
+                _last_batch_tokens = tokens_used
+
                 with _engine.connect() as conn:
                     conn.execute(
                         text("""
@@ -513,13 +607,12 @@ class SummaryPipeline:
                             "aid": article_id,
                             "pt": usage.get("prompt_tokens", 0),
                             "ct": usage.get("completion_tokens", 0),
-                            "tt": usage.get("total_tokens", 0),
+                            "tt": tokens_used,
                             "model": self.llm.model_name,
                         },
                     )
                     conn.commit()
 
-                tokens_used = usage.get("total_tokens", 0)
                 _tokens_this_run += tokens_used
                 total_cycle = _cycle_used + _tokens_this_run
 
@@ -543,8 +636,11 @@ class SummaryPipeline:
                         stage="llm_quota"
                     )
 
+                return tokens_used
+
             except Exception as e:
                 logger.warning(f"Failed to log token usage: {e}")
+                return 0
 
         def _log_activity(article_id: int, action: str, status: str, detail: str = "",
                           branch_id: str = None, stage: str = "llm_summary"):
@@ -577,21 +673,27 @@ class SummaryPipeline:
 
         # Define callbacks
         def on_success(article_id: int, summary_json: dict):
+            nonlocal _quota_exceeded
+            if _quota_exceeded:
+                # Quota already exceeded, skip saving and revert to pending
+                self.article_repo.mark_article_summary_status(
+                    article_id, SummaryStatus.PENDING
+                )
+                return
             self.article_repo.update_article_summary(
                 article_id=article_id,
                 summary_json=summary_json,
                 summary_model=self.llm.model_name,
                 status=SummaryStatus.DONE,
             )
-            # Log token usage to DB
+            # Log token usage to DB (only counts once per batch API call)
             _log_token_usage(article_id)
-            # Log activity
-            usage = getattr(self.llm, "last_usage", {})
+            # Log activity — use _last_batch_tokens so ALL articles show the batch token count
             _log_activity(
                 article_id,
                 "LLM Summary",
                 "success",
-                f"model={self.llm.model_name}, tokens={usage.get('total_tokens', 0)}",
+                f"model={self.llm.model_name}, tokens={_last_batch_tokens}",
                 branch_id=str(_article_branch.get(article_id, "")) or None,
             )
 
@@ -609,7 +711,11 @@ class SummaryPipeline:
                 branch_id=str(_article_branch.get(article_id, "")) or None,
             )
 
-        # Process with batching + quota check between batches
+        # Estimated tokens per article (prompt + completion) for pre-check
+        # Actual avg is ~1500 tokens per article (batch mode), set conservatively high
+        EST_TOKENS_PER_ARTICLE = 1500
+
+        # Process with batching + STRICT quota check
         stats = SummaryStats(total=len(articles))
         batch_size = self.article_summarizer.batch_size
         total_batches = (len(articles) + batch_size - 1) // batch_size
@@ -617,7 +723,33 @@ class SummaryPipeline:
         for i in range(0, len(articles), batch_size):
             batch_idx = (i // batch_size) + 1
             batch = articles[i : i + batch_size]
-            
+
+            # --- STRICT PRE-BATCH QUOTA CHECK ---
+            current_total = _cycle_used + _tokens_this_run
+            estimated_batch_cost = len(batch) * EST_TOKENS_PER_ARTICLE
+            if current_total + estimated_batch_cost > LLM_TOKEN_LIMIT:
+                logger.warning(
+                    f"🛑 PRE-CHECK: Batch {batch_idx} would exceed quota "
+                    f"({current_total}+{estimated_batch_cost} > {LLM_TOKEN_LIMIT}). Stopping."
+                )
+                _quota_exceeded = True
+
+            if _quota_exceeded:
+                # Mark ALL remaining articles back to pending
+                remaining = articles[i:]
+                for article in remaining:
+                    self.article_repo.mark_article_summary_status(
+                        article.id, SummaryStatus.PENDING
+                    )
+                stats.skipped += len(remaining)
+                _log_activity(
+                    0, "LLM Quota Guard", "error",
+                    f"Kuota tercapai ({current_total}/{LLM_TOKEN_LIMIT}). {len(remaining)} artikel dikembalikan ke antrian.",
+                    stage="llm_quota"
+                )
+                logger.info(f"Skipped {len(remaining)} articles (quota reached)")
+                break
+
             # Log current batch progress to DB for frontend
             _log_activity(
                 0, # 0 means systemic/batch log
@@ -627,19 +759,7 @@ class SummaryPipeline:
                 branch_id=None,
                 stage="llm_batch"
             )
-            
-            if _quota_exceeded:
-                # Mark remaining articles back to pending
-                remaining = articles[i:]
-                for article in remaining:
-                    self.article_repo.mark_article_summary_status(
-                        article.id, SummaryStatus.PENDING
-                    )
-                stats.skipped += len(remaining)
-                logger.info(f"Skipped {len(remaining)} articles (quota reached)")
-                break
 
-            batch = articles[i:i + batch_size]
             batch_stats = self.article_summarizer.process_articles(
                 articles=batch,
                 on_success=on_success,
@@ -649,6 +769,10 @@ class SummaryPipeline:
             stats.failed += batch_stats.failed
             stats.processed += batch_stats.processed
             stats.errors.extend(batch_stats.errors)
+
+            # --- POST-BATCH QUOTA CHECK ---
+            if _quota_exceeded:
+                logger.info("Quota exceeded during batch processing, stopping.")
 
         stats.log()
 

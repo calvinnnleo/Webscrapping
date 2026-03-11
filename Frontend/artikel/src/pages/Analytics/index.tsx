@@ -434,7 +434,7 @@ export function Analytics() {
                   <p>
                     Siklus Reset:{" "}
                     <span className="font-bold">
-                      {llmQuota?.cycle_days || 0} Hari
+                      {llmQuota?.cycle_days === 1 ? "Setiap Hari (08:00 WIB)" : `${llmQuota?.cycle_days || 0} Hari`}
                     </span>
                   </p>
                   <p className="text-xs text-gray-400 mt-2">

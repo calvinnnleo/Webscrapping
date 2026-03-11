@@ -198,3 +198,42 @@ export async function fetchWeatherByBranch(
         return null;
     }
 }
+
+/* ------------------------------------------------------------------ */
+/*  Aggregated Summaries (Global & Branch)                             */
+/* ------------------------------------------------------------------ */
+
+export interface AggregatedSummary {
+    id: number;
+    period_start: string | null;
+    period_end: string | null;
+    article_count: number;
+    branch_count?: number; // Only for global summaries
+    branch_id?: string;    // Only for branch summaries
+    summary_json: any;
+    summary_model: string;
+    summarized_at: string | null;
+}
+
+export async function fetchGlobalSummaries(limit: number = 1): Promise<AggregatedSummary[]> {
+    try {
+        const resp = await fetch(`${BASE}/summaries/global?limit=${limit}`);
+        if (!resp.ok) return [];
+        const data = await resp.json();
+        return data.summaries || [];
+    } catch {
+        return [];
+    }
+}
+
+export async function fetchBranchSummaries(branchId?: string, limit: number = 1): Promise<AggregatedSummary[]> {
+    try {
+        const url = branchId ? `${BASE}/summaries/branches?branch_id=${branchId.toLowerCase()}&limit=${limit}` : `${BASE}/summaries/branches?limit=${limit}`;
+        const resp = await fetch(url);
+        if (!resp.ok) return [];
+        const data = await resp.json();
+        return data.summaries || [];
+    } catch {
+        return [];
+    }
+}

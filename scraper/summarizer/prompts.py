@@ -15,20 +15,14 @@ from __future__ import annotations
 from typing import List, Optional
 
 
-SYSTEM_PROMPT = """Kamu adalah analis berita khusus PT SPIL (Salam Pacific Indonesia Lines), 
-perusahaan pelayaran dan logistik terbesar di Indonesia bagian timur. Tugasmu adalah menganalisis berita untuk menemukan
-1. Peluang bisnis
-2. Risiko/ancaman 
-3. Tren industri 
-4. Informasi strategis untuk cabang-cabang SPIL
-
-Selalu jawab dalam Bahasa Indonesia. Output HARUS berupa valid JSON tanpa teks tambahan."""
+SYSTEM_PROMPT = """Kamu analis berita PT SPIL (pelayaran laut & logistik). Temukan: 1. Peluang bisnis 2. Risiko 3. Tren 4. Info cabang. Jawab dlm B.Indonesia. Output HARUS JSON valid tanpa teks lain."""
 
 
 def build_article_prompt(
     title: str,
     content_snippet: str,
     tags: Optional[List[str]] = None,
+    author: Optional[str] = None,
     detected_location: Optional[str] = None,
     branch_name: Optional[str] = None,
 ) -> str:
@@ -48,24 +42,19 @@ def build_article_prompt(
         context_parts.append(f"Cabang: {branch_name}")
     context_str = " | ".join(context_parts) if context_parts else "Tidak ada konteks tambahan"
 
-    return f"""Analisis artikel berita berikut dan berikan ringkasan terstruktur dalam format JSON.
+    return f"""Ringkas artikel berikut dalam JSON.
 
 JUDUL: {title}
 KONTEKS: {context_str}
-ISI (dipotong):
-{content_snippet}
+ISI: {content_snippet}
 
-Berikan output JSON dengan format PERSIS seperti ini:
+Output JSON:
 {{
-  "summary": "Ringkasan poin utama maks 20 kata.",
+  "summary": "Ringkasan maks 20 kata.",
   "spil_score": 0.0,
-  "tags": ["tag1", "tag2"]
+  "tags": ["tag1"]
 }}
-
-ATURAN:
-- spil_score: 0.0 (tidak relevan) sampai 1.0 (sangat relevan untuk SPIL)
-- tags: kata kunci tematik (logistik, pelabuhan, perdagangan, kebijakan, infrastruktur, energi, dll)
-- Jawab HANYA dengan JSON, tanpa teks lain"""
+spil_score: 0.0-1.0 (relevansi SPIL). tags: kata kunci tematik. HANYA JSON."""
 
 
 def build_batch_article_prompt(
@@ -93,26 +82,13 @@ def build_batch_article_prompt(
 
     articles_block = "\n---\n".join(articles_text)
 
-    return f"""Analisis {len(articles)} artikel berita berikut. Berikan ringkasan terstruktur untuk SETIAP artikel.
+    return f"""Ringkas {len(articles)} artikel. Output JSON array.
 
 {articles_block}
 
-Berikan output JSON array. SETIAP elemen harus sesuai format:
-{{
-  "results": [
-    {{
-      "article_id": <ID artikel>,
-      "summary": "Ringkasan poin utama maks 20 kata.",
-      "spil_score": 0.0,
-      "tags": ["maritim", "pelabuhan"]
-    }}
-  ]
-}}
-
-ATURAN:
-- Output HARUS berisi {len(articles)} hasil, satu per artikel
-- spil_score: 0.0-1.0 (relevansi untuk PT SPIL - pelayaran & logistik)
-- Jawab HANYA dengan JSON"""
+Format:
+{{"results":[{{"article_id":<ID>,"summary":"Maks 20 kata","spil_score":0.0,"tags":["tag"]}}]}}
+Harus {len(articles)} hasil. spil_score 0.0-1.0 (relevansi SPIL). HANYA JSON."""
 
 
 def build_branch_summary_prompt(

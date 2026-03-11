@@ -46,7 +46,7 @@ class LLMProvider(ABC):
         self,
         api_key: str,
         model: str,
-        max_tokens: int = 2048,
+        max_tokens: int = 1500,
         temperature: float = 0.3,
         requests_per_minute: int = 15,
     ):
@@ -135,7 +135,7 @@ class GeminiProvider(LLMProvider):
         self,
         api_key: Optional[str] = None,
         model: str = "gemini-2.0-flash",
-        max_tokens: int = 2048,
+        max_tokens: int = 1500,
         temperature: float = 0.3,
         requests_per_minute: int = 10,  # Free tier safe: 10 RPM
     ):
@@ -144,6 +144,8 @@ class GeminiProvider(LLMProvider):
             raise LLMError("GEMINI_API_KEY not set")
         super().__init__(api_key, model, max_tokens, temperature, requests_per_minute)
         self.client = httpx.Client(timeout=60.0)
+        # Track token usage from the last API call (same as GroqProvider)
+        self.last_usage: Dict[str, int] = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
 
     @retry(
         stop=stop_after_attempt(3),
@@ -186,6 +188,15 @@ class GeminiProvider(LLMProvider):
                 raise LLMError(f"No candidates in Gemini response: {data}")
 
             text = candidates[0]["content"]["parts"][0]["text"]
+
+            # Capture token usage from Gemini response
+            usage_meta = data.get("usageMetadata", {})
+            self.last_usage = {
+                "prompt_tokens": usage_meta.get("promptTokenCount", 0),
+                "completion_tokens": usage_meta.get("candidatesTokenCount", 0),
+                "total_tokens": usage_meta.get("totalTokenCount", 0),
+            }
+
             return text
 
         except httpx.TimeoutException:
@@ -206,7 +217,7 @@ class GroqProvider(LLMProvider):
         self,
         api_key: Optional[str] = None,
         model: str = "openai/gpt-oss-20b",
-        max_tokens: int = 2048,
+        max_tokens: int = 1500,
         temperature: float = 0.3,
         requests_per_minute: int = 15, # Lowered from 30 for stability
     ):

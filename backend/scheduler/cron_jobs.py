@@ -16,7 +16,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 logger = logging.getLogger(__name__)
 
 # Configuration from environment
-SCRAPING_SCHEDULE_DAYS = int(os.getenv("SCRAPING_SCHEDULE_DAYS", "3"))
+SCRAPING_SCHEDULE_DAYS = int(os.getenv("SCRAPING_SCHEDULE_DAYS", "7")) # 1x per minggu
 SCRAPING_HOUR = int(os.getenv("SCRAPING_HOUR", "23"))
 SCRAPING_MINUTE = int(os.getenv("SCRAPING_MINUTE", "0"))
 RAM_THRESHOLD_GB = float(os.getenv("RAM_THRESHOLD_GB", "5.5"))
@@ -66,10 +66,13 @@ class ScrapingScheduler:
             replace_existing=True,
         )
         
-        # Summarization job - runs every 4 hours
+        # Summarization job - runs daily to process backlog within token limit
         self.scheduler.add_job(
             self.run_summarization,
-            trigger=IntervalTrigger(hours=4),
+            trigger=CronTrigger(
+                hour=2, # run at 2 AM every day
+                minute=0,
+            ),
             id="summarization",
             name="Article Summarization",
             replace_existing=True,
