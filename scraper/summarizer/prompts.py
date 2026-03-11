@@ -15,7 +15,7 @@ from __future__ import annotations
 from typing import List, Optional
 
 
-SYSTEM_PROMPT = """Kamu analis berita PT SPIL (pelayaran laut & logistik). Temukan: 1. Peluang bisnis 2. Risiko 3. Tren 4. Info cabang. Jawab dlm B.Indonesia. Output HARUS JSON valid tanpa teks lain."""
+SYSTEM_PROMPT = """Analis berita PT SPIL (pelayaran & logistik). Temukan: 1. Peluang bisnis 2. Risiko 3. Tren 4. Info cabang. Jawab dlm B.Indonesia. Output HARUS JSON valid tanpa teks lain."""
 
 
 def build_article_prompt(
@@ -42,19 +42,13 @@ def build_article_prompt(
         context_parts.append(f"Cabang: {branch_name}")
     context_str = " | ".join(context_parts) if context_parts else "Tidak ada konteks tambahan"
 
-    return f"""Ringkas artikel berikut dalam JSON.
-
+    return f"""Ringkas artikel dalam JSON.
 JUDUL: {title}
-KONTEKS: {context_str}
-ISI: {content_snippet}
+{context_str}
+{content_snippet}
 
-Output JSON:
-{{
-  "summary": "Ringkasan maks 20 kata.",
-  "spil_score": 0.0,
-  "tags": ["tag1"]
-}}
-spil_score: 0.0-1.0 (relevansi SPIL). tags: kata kunci tematik. HANYA JSON."""
+JSON: {{"summary":"Maks 20 kata","spil_score":0.0,"tags":["tag1"]}}
+spil_score: 0.0-1.0 (relevansi SPIL)."""
 
 
 def build_batch_article_prompt(
@@ -71,24 +65,20 @@ def build_batch_article_prompt(
     """
     articles_text = []
     for i, art in enumerate(articles):
-        tags_str = ", ".join(art.get("tags", [])) if art.get("tags") else "-"
-        loc = art.get("location", "-") or "-"
+        loc = art.get("location", "") or ""
+        loc_str = f" ({loc})" if loc else ""
         articles_text.append(
-            f"[{i+1}] ID={art['id']}\n"
-            f"Title: {art['title']}\n"
-            f"Tags: {tags_str} | Lokasi: {loc}\n"
-            f"Snippet: {art['snippet']}"
+            f"[{art['id']}] {art['title']}{loc_str}: {art['snippet']}"
         )
 
-    articles_block = "\n---\n".join(articles_text)
+    articles_block = "\n".join(articles_text)
 
-    return f"""Ringkas {len(articles)} artikel. Output JSON array.
+    return f"""Ringkas {len(articles)} artikel.
 
 {articles_block}
 
-Format:
-{{"results":[{{"article_id":<ID>,"summary":"Maks 20 kata","spil_score":0.0,"tags":["tag"]}}]}}
-Harus {len(articles)} hasil. spil_score 0.0-1.0 (relevansi SPIL). HANYA JSON."""
+JSON array: {{"results":[{{"article_id":<ID>,"summary":"Maks 20 kata","spil_score":0.0,"tags":["tag"]}}]}}
+spil_score: 0.0-1.0 (relevansi SPIL). Harus {len(articles)} hasil."""
 
 
 def build_branch_summary_prompt(

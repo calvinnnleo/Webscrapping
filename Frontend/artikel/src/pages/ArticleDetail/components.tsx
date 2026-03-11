@@ -63,14 +63,14 @@ const AIBox = ({ summary, summaryJson, summaryStatus }: { summary: string, summa
           <p className="text-lg leading-relaxed mb-8 text-green-100 max-w-3xl">{summary}</p>
         ) : (
           <div className="space-y-8 max-w-4xl">
-            {/* Kesimpulan Cepat */}
-            {summaryJson?.one_liner && (
+            {/* Kesimpulan Cepat / Summary */}
+            {(summaryJson?.one_liner || summaryJson?.summary) && (
               <div className="bg-white/10 p-5 rounded-lg border border-white/20">
                 <h3 className="text-sm font-bold uppercase tracking-wider text-green-200 mb-2 flex items-center gap-2">
                   <span>⚡</span> Kesimpulan Cepat
                 </h3>
                 <p className="text-xl font-medium text-white leading-relaxed">
-                  {summaryJson.one_liner}
+                  {summaryJson.one_liner || summaryJson.summary}
                 </p>
               </div>
             )}
@@ -137,8 +137,26 @@ const AIBox = ({ summary, summaryJson, summaryStatus }: { summary: string, summa
                 )}
               </div>
             </div>
+
+            {/* Tags display (new optimized format) */}
+            {summaryJson?.tags && Array.isArray(summaryJson.tags) && summaryJson.tags.length > 0 && (
+              <div className="pt-4 border-t border-white/10 flex items-center gap-4 flex-wrap text-xs">
+                 <span className="text-green-300 font-bold uppercase tracking-wider">Tags:</span>
+                 {summaryJson.tags.map((tag: string, i: number) => (
+                   <span key={`tag-${i}`} className="bg-white/10 px-2 py-1 rounded text-green-50 uppercase tracking-widest">#{tag}</span>
+                 ))}
+              </div>
+            )}
+
+            {/* Relevansi SPIL Score (new optimized format fallback) */}
+            {!summaryJson?.spil_relevance && typeof summaryJson?.spil_score === 'number' && (
+              <div className="pt-4 border-t border-white/10 flex items-center justify-between text-sm w-full">
+                <span className="text-green-300 font-bold uppercase tracking-wider flex items-center gap-2"><span>🎯</span> Relevansi SPIL:</span>
+                <span className="bg-white/20 px-3 py-1 rounded text-xs font-bold">{summaryJson.spil_score}</span>
+              </div>
+            )}
             
-            {/* Entities display */}
+            {/* Entities display (old format) */}
             {summaryJson?.entities && (
               <div className="pt-4 border-t border-white/10 hidden md:flex items-center gap-4 flex-wrap text-xs">
                  <span className="text-green-300 font-bold uppercase tracking-wider">Entitas:</span>

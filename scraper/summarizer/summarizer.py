@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 # ==================== Helpers ====================
 
-def extract_snippet(content_text: Optional[str], max_sentences: int = 3, max_chars: int = 500) -> str:
+def extract_snippet(content_text: Optional[str], max_sentences: int = 2, max_chars: int = 250) -> str:
     """
     Extract first N sentences from article content.
 

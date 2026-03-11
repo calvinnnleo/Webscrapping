@@ -555,7 +555,8 @@ class SummaryPipeline:
 
         _tokens_this_run = 0  # accumulator for this run
         _quota_exceeded = False
-        _last_batch_tokens = 0  # Track the last batch's token count for activity display
+        _last_batch_tokens = 0  # Total tokens from last batch API call
+        _last_batch_size = 1    # Number of articles in last batch (for per-article display)
 
         logger.info(f"Token quota: {_cycle_used}/{LLM_TOKEN_LIMIT} used in current cycle ({LLM_CYCLE_DAYS}d)")
 
@@ -688,12 +689,13 @@ class SummaryPipeline:
             )
             # Log token usage to DB (only counts once per batch API call)
             _log_token_usage(article_id)
-            # Log activity — use _last_batch_tokens so ALL articles show the batch token count
+            # Log activity — show per-article token cost (batch total ÷ batch size)
+            per_article_tokens = _last_batch_tokens // max(_last_batch_size, 1)
             _log_activity(
                 article_id,
                 "LLM Summary",
                 "success",
-                f"model={self.llm.model_name}, tokens={_last_batch_tokens}",
+                f"model={self.llm.model_name}, tokens={per_article_tokens}",
                 branch_id=str(_article_branch.get(article_id, "")) or None,
             )
 
@@ -712,8 +714,8 @@ class SummaryPipeline:
             )
 
         # Estimated tokens per article (prompt + completion) for pre-check
-        # Actual avg is ~1500 tokens per article (batch mode), set conservatively high
-        EST_TOKENS_PER_ARTICLE = 1500
+        # Actual avg is ~200-300 tokens per article (batch mode) after optimization
+        EST_TOKENS_PER_ARTICLE = 500
 
         # Process with batching + STRICT quota check
         stats = SummaryStats(total=len(articles))
@@ -723,6 +725,7 @@ class SummaryPipeline:
         for i in range(0, len(articles), batch_size):
             batch_idx = (i // batch_size) + 1
             batch = articles[i : i + batch_size]
+            _last_batch_size = len(batch)  # Track for per-article token display
 
             # --- STRICT PRE-BATCH QUOTA CHECK ---
             current_total = _cycle_used + _tokens_this_run
