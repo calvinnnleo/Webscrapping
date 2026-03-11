@@ -7,13 +7,13 @@ interface HeroSectionProps {
 }
 
 const HeroSection = ({ topArticles, onScrollClick }: HeroSectionProps) => (
-  <section className="hero-section relative overflow-hidden py-20 lg:py-24">
+  <section className="hero-section relative overflow-hidden py-20 lg:py-24" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
     <div className="text-center mb-14 relative z-10">
       <div className="inline-flex items-center gap-2 bg-[#3A9542] text-white text-xs font-bold tracking-widest uppercase px-4 py-1 rounded mb-5">
         <span>Berita Relevan</span>
       </div>
 
-      <h1 className="font-playfair text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-black leading-none tracking-tighter text-[#1a1f1a] relative">
+      <h1 className="text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-black leading-none tracking-tighter text-[#1a1f1a] relative">
         TOP 5
       </h1>
 

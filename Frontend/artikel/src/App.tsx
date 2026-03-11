@@ -4,6 +4,7 @@ import { Home } from "./pages/Home";
 import { ArticleDetail } from "./pages/ArticleDetail";
 import { Analytics } from "./pages/Analytics";
 import { NotFound } from "./pages/NotFound";
+import { BranchDetail } from "./pages/BranchDetail";
 
 function App() {
   return (
@@ -14,6 +15,7 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/article/:slug" element={<ArticleDetail />} />
           <Route path="/analytics" element={<Analytics />} />
+          <Route path="/cabang/:cabang" element={<BranchDetail />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </div>

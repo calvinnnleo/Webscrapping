@@ -23,6 +23,8 @@ export interface FetchArticlesParams {
     branchId?: string;
     tag?: string;
     search?: string;
+    sortBy?: string;
+    spilRelevant?: boolean;
 }
 
 export interface PaginatedArticles {
@@ -39,7 +41,7 @@ export interface PaginatedArticles {
 export async function fetchArticles(
     params: FetchArticlesParams = {}
 ): Promise<PaginatedArticles> {
-    const { page = 1, pageSize = 20, branchId, tag, search } = params;
+    const { page = 1, pageSize = 20, branchId, tag, search, sortBy, spilRelevant } = params;
 
     // If there's a search query use the /articles/search endpoint
     if (search && search.trim().length >= 2) {
@@ -50,6 +52,9 @@ export async function fetchArticles(
         });
         if (branchId && branchId !== "Semua Cabang") {
             qs.set("branch_id", branchId.toLowerCase());
+        }
+        if (sortBy) {
+            qs.set("sort_by", sortBy);
         }
 
         const resp = await fetch(`${BASE}/articles/search?${qs}`);
@@ -78,6 +83,14 @@ export async function fetchArticles(
 
     if (tag) {
         qs.set("tag", tag);
+    }
+
+    if (sortBy) {
+        qs.set("sort_by", sortBy);
+    }
+
+    if (spilRelevant) {
+        qs.set("spil_relevant", "true");
     }
 
     const resp = await fetch(`${BASE}/articles?${qs}`);
@@ -172,6 +185,32 @@ export interface BackendWeather {
     scraped_at: string;
 }
 
+export interface WeatherWarningPolygon {
+    event: string;
+    headline: string;
+    effective: string;
+    expires: string;
+    description: string;
+    polygons: [number, number][][];
+    source_link: string;
+}
+
+export interface WeatherWarningPolygonsResponse {
+    total: number;
+    warnings: WeatherWarningPolygon[];
+    cached_at: number;
+}
+
+export async function fetchWeatherAlertsPolygons(): Promise<WeatherWarningPolygonsResponse | null> {
+    try {
+        const resp = await fetch(`${BASE}/weather/alerts/polygons`);
+        if (!resp.ok) return null;
+        return await resp.json();
+    } catch {
+        return null;
+    }
+}
+
 export async function fetchWeatherAll(): Promise<BackendWeather[]> {
     try {
         const resp = await fetch(`${BASE}/weather`);
@@ -189,6 +228,63 @@ export async function fetchWeatherByBranch(
         const resp = await fetch(`${BASE}/weather/${branchId}`);
         if (!resp.ok) return null;
         return await resp.json();
+    } catch {
+        return null;
+    }
+}
+
+
+export interface WeatherForecastEntry {
+    branch_id: string;
+    city: string;
+    temperature: number | null;
+    humidity: number | null;
+    weather_desc: string | null;
+    weather_code: number | null;
+    wind_speed: number | null;
+    wind_direction: string | null;
+    forecast_date: string | null;
+    scraped_at: string;
+    local_datetime: string | null;
+    visibility: string | null;
+}
+
+export async function fetchWeatherForecast(
+    branchId: string
+): Promise<WeatherForecastEntry[]> {
+    try {
+        const resp = await fetch(`${BASE}/weather/forecast/${branchId}`);
+        if (!resp.ok) return [];
+        return await resp.json();
+    } catch {
+        return [];
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Branch Summary (AI)                                                */
+/* ------------------------------------------------------------------ */
+
+export interface BranchSummaryData {
+    summary_json: any;
+    summary_model: string | null;
+    summarized_at: string | null;
+    period_start: string | null;
+    period_end: string | null;
+    article_count: number;
+}
+
+export async function fetchBranchSummary(
+    branchId: string
+): Promise<BranchSummaryData | null> {
+    try {
+        const resp = await fetch(`${BASE}/summary/summaries/branches?branch_id=${branchId}&limit=1`);
+        if (!resp.ok) return null;
+        const data = await resp.json();
+        if (data.summaries && data.summaries.length > 0) {
+            return data.summaries[0] as BranchSummaryData;
+        }
+        return null;
     } catch {
         return null;
     }

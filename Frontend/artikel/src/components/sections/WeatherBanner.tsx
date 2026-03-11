@@ -1,6 +1,7 @@
 // src/components/sections/WeatherBanner.tsx
 
 import { useState, useEffect, useRef } from "react";
+import { conditionConfig } from "@/utils/weatherIcons";
 
 interface WeatherData {
   location: string;
@@ -14,7 +15,7 @@ interface WeatherCardProps {
   data: WeatherData;
   index: number;
   isActive: boolean;
-  isSingle?: boolean; // Properti baru untuk mode 1 kartu
+  isSingle?: boolean;
   onClick: () => void;
 }
 
@@ -24,91 +25,6 @@ interface WeatherBannerProps {
 }
 
 const defaultWeatherData: WeatherData[] = [];
-
-const conditionConfig: Record<string, { icon: React.ReactNode; bg: string }> = {
-  "Cerah Berawan": {
-    icon: (
-      <svg viewBox="0 0 64 64" fill="none" className="w-full h-full">
-        <circle cx="32" cy="26" r="12" fill="#FFD700" opacity="0.9" />
-        <ellipse cx="28" cy="42" rx="14" ry="8" fill="white" opacity="0.8" />
-        <ellipse cx="38" cy="44" rx="10" ry="7" fill="white" opacity="0.7" />
-        <circle cx="32" cy="26" r="8" fill="#FFE44D" />
-      </svg>
-    ),
-    bg: "rgba(58,149,66,0.08)",
-  },
-  "Berawan": {
-    icon: (
-      <svg viewBox="0 0 64 64" fill="none" className="w-full h-full">
-        <ellipse cx="24" cy="38" rx="16" ry="10" fill="white" opacity="0.9" />
-        <ellipse cx="36" cy="40" rx="14" ry="9" fill="white" opacity="0.8" />
-        <ellipse cx="30" cy="34" rx="12" ry="9" fill="white" opacity="0.85" />
-      </svg>
-    ),
-    bg: "rgba(58,149,66,0.08)",
-  },
-  "Hujan Ringan": {
-    icon: (
-      <svg viewBox="0 0 64 64" fill="none" className="w-full h-full">
-        <ellipse cx="32" cy="30" rx="18" ry="11" fill="white" opacity="0.85" />
-        <line x1="24" y1="46" x2="22" y2="54" stroke="#6ab870" strokeWidth="2.5" strokeLinecap="round" />
-        <line x1="32" y1="44" x2="30" y2="52" stroke="#6ab870" strokeWidth="2.5" strokeLinecap="round" />
-        <line x1="40" y1="46" x2="38" y2="54" stroke="#6ab870" strokeWidth="2.5" strokeLinecap="round" />
-      </svg>
-    ),
-    bg: "rgba(58,149,66,0.08)",
-  },
-  "Cerah": {
-    icon: (
-      <svg viewBox="0 0 64 64" fill="none" className="w-full h-full">
-        <circle cx="32" cy="32" r="13" fill="#FFD700" opacity="0.95" />
-        {[0, 45, 90, 135, 180, 225, 270, 315].map((deg, i) => (
-          <line key={i}
-            x1={32 + 16 * Math.cos((deg * Math.PI) / 180)}
-            y1={32 + 16 * Math.sin((deg * Math.PI) / 180)}
-            x2={32 + 22 * Math.cos((deg * Math.PI) / 180)}
-            y2={32 + 22 * Math.sin((deg * Math.PI) / 180)}
-            stroke="#FFD700" strokeWidth="2.5" strokeLinecap="round" opacity="0.8"
-          />
-        ))}
-      </svg>
-    ),
-    bg: "rgba(58,149,66,0.08)",
-  },
-  "Panas": {
-    icon: (
-      <svg viewBox="0 0 64 64" fill="none" className="w-full h-full">
-        <circle cx="32" cy="32" r="14" fill="#FF6B35" opacity="0.9" />
-        {[0, 45, 90, 135, 180, 225, 270, 315].map((deg, i) => (
-          <line key={i}
-            x1={32 + 17 * Math.cos((deg * Math.PI) / 180)}
-            y1={32 + 17 * Math.sin((deg * Math.PI) / 180)}
-            x2={32 + 24 * Math.cos((deg * Math.PI) / 180)}
-            y2={32 + 24 * Math.sin((deg * Math.PI) / 180)}
-            stroke="#FF8C42" strokeWidth="2.5" strokeLinecap="round" opacity="0.7"
-          />
-        ))}
-      </svg>
-    ),
-    bg: "rgba(58,149,66,0.06)",
-  },
-  "Sejuk": {
-    icon: (
-      <svg viewBox="0 0 64 64" fill="none" className="w-full h-full">
-        <circle cx="32" cy="32" r="10" fill="#93C5FD" opacity="0.9" />
-        {[0, 60, 120, 180, 240, 300].map((deg, i) => (
-          <line key={i}
-            x1={32} y1={32}
-            x2={32 + 20 * Math.cos((deg * Math.PI) / 180)}
-            y2={32 + 20 * Math.sin((deg * Math.PI) / 180)}
-            stroke="#BFDBFE" strokeWidth="2" strokeLinecap="round"
-          />
-        ))}
-      </svg>
-    ),
-    bg: "rgba(58,149,66,0.06)",
-  },
-};
 
 // ── Weather Card ──
 function WeatherCard({ data, index, isActive, isSingle = false, onClick }: WeatherCardProps) {
@@ -263,6 +179,8 @@ function WeatherCard({ data, index, isActive, isSingle = false, onClick }: Weath
 }
 
 // ── Weather Banner ──
+import { useNavigate } from "react-router-dom";
+
 export function WeatherBanner({
   selectedCabang = "Semua Cabang",
   weatherData = defaultWeatherData,
@@ -270,11 +188,12 @@ export function WeatherBanner({
   const [activeIndex, setActiveIndex] = useState(0);
   const [time, setTime] = useState(new Date());
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  
+  const navigate = useNavigate();
+
   const isAutoRotate = selectedCabang === "Semua Cabang";
 
   const displayedCards = isAutoRotate
-    ? weatherData.slice(0, 4) 
+    ? weatherData.slice(0, 4)
     : weatherData.filter((w) => w.location.toLowerCase() === selectedCabang.toLowerCase());
 
   const cardsToRender = displayedCards.length > 0 ? displayedCards : weatherData.slice(0, 4);
@@ -288,17 +207,28 @@ export function WeatherBanner({
     if (intervalRef.current) clearInterval(intervalRef.current);
     if (isAutoRotate) {
       intervalRef.current = setInterval(() => {
-        setActiveIndex((prev) => (prev + 1) % cardsToRender.length); 
+        setActiveIndex((prev) => (prev + 1) % cardsToRender.length);
       }, 3000);
     } else {
-      setActiveIndex(0); 
+      setActiveIndex(0);
     }
     return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
   }, [selectedCabang, isAutoRotate, cardsToRender.length]);
 
-  const handleCardClick = (i: number) => {
-    if (!isAutoRotate) return; 
-    
+  const handleCardClick = (i: number, location: string) => {
+    if (!isAutoRotate) {
+      // If we are already filtering by branch, clicking the card navigates directly to details
+      navigate(`/cabang/${location.toLowerCase()}`);
+      return;
+    }
+
+    // If it's already active and we click it in auto-rotate mode, navigate!
+    if (i === activeIndex) {
+      navigate(`/cabang/${location.toLowerCase()}`);
+      return;
+    }
+
+    // Otherwise, just make it the active item and reset the auto-rotate timer
     setActiveIndex(i);
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
@@ -337,11 +267,11 @@ export function WeatherBanner({
     );
   }
 
-  const gridClass = 
+  const gridClass =
     cardsToRender.length === 1 ? 'grid-cols-1 max-w-[340px] mx-auto' :
-    cardsToRender.length === 2 ? 'grid-cols-1 sm:grid-cols-2' :
-    cardsToRender.length === 3 ? 'grid-cols-1 sm:grid-cols-3' :
-    'grid-cols-2 lg:grid-cols-4'; 
+      cardsToRender.length === 2 ? 'grid-cols-1 sm:grid-cols-2' :
+        cardsToRender.length === 3 ? 'grid-cols-1 sm:grid-cols-3' :
+          'grid-cols-2 lg:grid-cols-4';
 
   return (
     <>
@@ -498,7 +428,7 @@ export function WeatherBanner({
                   index={i}
                   isActive={isCardActive}
                   isSingle={cardsToRender.length === 1} // Lempar properti isSingle
-                  onClick={() => handleCardClick(i)}
+                  onClick={() => handleCardClick(i, data.location)}
                 />
               );
             })}
@@ -508,10 +438,10 @@ export function WeatherBanner({
         {/* ── Progress dots ── */}
         {isAutoRotate && cardsToRender.length > 1 && (
           <div className="flex items-center justify-center gap-1.5 pb-4">
-            {cardsToRender.map((_, i) => (
+            {cardsToRender.map((data, i) => (
               <button
                 key={i}
-                onClick={() => handleCardClick(i)}
+                onClick={() => handleCardClick(i, data.location)}
                 className="rounded-full transition-all duration-300"
                 style={{
                   width: i === activeIndex ? "20px" : "6px",

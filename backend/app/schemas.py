@@ -37,6 +37,8 @@ class ArticleResponse(BaseModel):
     branch_id: str
     scrape_status: str
     summary_status: str
+    summary_json: Optional[dict] = None
+    summarized_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -152,6 +154,8 @@ class WeatherResponse(BaseModel):
     wind_speed: Optional[float] = None
     wind_direction: Optional[str] = None
     forecast_date: Optional[datetime] = None
+    local_datetime: Optional[str] = None
+    visibility: Optional[str] = None
     scraped_at: datetime
 
 
