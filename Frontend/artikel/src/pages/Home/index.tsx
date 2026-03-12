@@ -1,12 +1,7 @@
 // src/pages/Home.tsx
 
-<<<<<<< HEAD
-import { useState, useEffect, useRef, useCallback } from "react";
-import { useLocation, useSearchParams, Link } from "react-router-dom";
-=======
 import { useState, useEffect, useRef } from "react";
 import { useLocation, Link, useSearchParams } from "react-router-dom";
->>>>>>> origin/DesignFinal
 import type { Article } from "@/types/Article";
 import { fetchArticles, fetchWeatherAll } from "@/services/articleService";
 import { ArticleResults } from "@/components/articles/ArticleResults";
@@ -14,16 +9,10 @@ import { WeatherBanner } from "@/components/sections/WeatherBanner";
 import { WeatherWarningMap } from "@/components/WeatherWarningMap";
 import { FilterSection } from "@/components/sections/FilterSection";
 import { SearchSection } from "@/components/sections/SearchSection";
-import { SummaryBanner } from "@/components/sections/SummaryBanner";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
-<<<<<<< HEAD
-import { fetchGlobalSummaries, fetchBranchSummaries, fetchTopRelevantArticles } from "@/services/articleService";
-import type { AggregatedSummary } from "@/services/articleService";
-=======
 import { cabangList } from "@/constants/cabang";
 import { AIBox } from "@/pages/ArticleDetail/components";
 
->>>>>>> origin/DesignFinal
 
 
 // ── DIAGONAL SPLIT TOP 5 ──
@@ -142,25 +131,6 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
                   {String(index + 1)}
                 </div>
 
-<<<<<<< HEAD
-                <h3 className="diag-title mb-4">{article.title}</h3>
-
-                {/* Relevance Score */}
-                {article.summaryJson?.spil_score != null && (
-                  <div className="mb-3">
-                    <div className="inline-flex items-center gap-1.5 bg-white/80 border border-[#3A9542]/20 rounded-full px-3 py-1">
-                      <span className="text-xs">🎯</span>
-                      <span className="text-xs font-black text-[#3A9542]" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-                        {Number(article.summaryJson.spil_score).toFixed(1)}
-                      </span>
-                    </div>
-                    {article.summaryJson?.spil_score_reason && (
-                      <p className="text-[10px] text-gray-500 mt-1.5 leading-tight italic line-clamp-2"
-                        style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-                        {article.summaryJson.spil_score_reason}
-                      </p>
-                    )}
-=======
                 {/* Subtle Background Image */}
                 {article.image && (
                   <div
@@ -172,7 +142,6 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
                       className="w-full h-full object-cover filter grayscale"
                       onError={(e) => (e.target as HTMLImageElement).style.display = 'none'}
                     />
->>>>>>> origin/DesignFinal
                   </div>
                 )}
 
@@ -386,43 +355,6 @@ export function Home() {
 
   const [searchParams, setSearchParams] = useSearchParams();
 
-<<<<<<< HEAD
-  // Read initial filter state from URL params (restores on Back navigation)
-  const [selectedCabang, setSelectedCabang] = useState<string>(
-    searchParams.get('cabang') || "Semua Cabang"
-  );
-  const [selectedCategories, setSelectedCategories] = useState<string[]>(
-    searchParams.get('categories') ? searchParams.get('categories')!.split(',') : []
-  );
-  const [searchQuery, setSearchQuery] = useState<string>(
-    searchParams.get('q') || ""
-  );
-  const [currentPage, setCurrentPage] = useState(
-    Number(searchParams.get('page')) || 1
-  );
-  const [articlesPerPage, setArticlesPerPage] = useState(
-    Number(searchParams.get('perPage')) || 12
-  );
-  const [isFilterOpen, setIsFilterOpen] = useState(
-    // Auto-open filter panel if any filters are active (e.g. restored from URL)
-    !!(searchParams.get('cabang') || searchParams.get('categories') || searchParams.get('q'))
-  );
-
-  // Sync filter state → URL search params
-  const syncFiltersToUrl = useCallback(() => {
-    const params: Record<string, string> = {};
-    if (selectedCabang !== 'Semua Cabang') params.cabang = selectedCabang;
-    if (selectedCategories.length > 0) params.categories = selectedCategories.join(',');
-    if (searchQuery.trim()) params.q = searchQuery.trim();
-    if (currentPage > 1) params.page = String(currentPage);
-    if (articlesPerPage !== 12) params.perPage = String(articlesPerPage);
-    setSearchParams(params, { replace: true });
-  }, [selectedCabang, selectedCategories, searchQuery, currentPage, articlesPerPage, setSearchParams]);
-
-  useEffect(() => {
-    syncFiltersToUrl();
-  }, [syncFiltersToUrl]);
-=======
   // Read state from URL or use defaults
   const currentPage = parseInt(searchParams.get("page") || "1", 10);
   const articlesPerPage = parseInt(searchParams.get("perPage") || "12", 10);
@@ -472,7 +404,6 @@ export function Home() {
   const [selectedCategories, setSelectedCategories] = useState<string[]>(searchParams.getAll("category"));
   const [searchQuery, setSearchQuery] = useState<string>(searchParams.get("search") || "");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
->>>>>>> origin/DesignFinal
 
   const perPageOptions = [6, 8, 12, 20, 30];
 
@@ -508,13 +439,8 @@ export function Home() {
 
   // Fetch top 5 once for the hero section (highest SPIL Relevance)
   useEffect(() => {
-<<<<<<< HEAD
-    fetchTopRelevantArticles(5, 7)
-      .then((res) => setTopArticles(res))
-=======
     fetchArticles({ page: 1, pageSize: 5, sortBy: "spil_relevance" })
       .then((res) => setTopArticles(res.articles.slice(0, 5)))
->>>>>>> origin/DesignFinal
       .catch(() => { });
   }, []);
 
@@ -538,25 +464,6 @@ export function Home() {
       })
       .catch(() => { });
   }, []);
-
-  // ── Backend: Aggregated Summaries (Branch / Global) ──
-  const [activeSummary, setActiveSummary] = useState<AggregatedSummary | null>(null);
-  const [isSummaryLoading, setIsSummaryLoading] = useState(false);
-
-  useEffect(() => {
-    setIsSummaryLoading(true);
-    if (selectedCabang === "Semua Cabang") {
-      fetchGlobalSummaries(1)
-        .then(res => setActiveSummary(res.length > 0 ? res[0] : null))
-        .catch(() => setActiveSummary(null))
-        .finally(() => setIsSummaryLoading(false));
-    } else {
-      fetchBranchSummaries(selectedCabang, 1)
-        .then(res => setActiveSummary(res.length > 0 ? res[0] : null))
-        .catch(() => setActiveSummary(null))
-        .finally(() => setIsSummaryLoading(false));
-    }
-  }, [selectedCabang]);
 
   const scrollToArticles = () => {
     articlesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -686,15 +593,6 @@ export function Home() {
               {...(weatherData.length > 0 ? { weatherData } : {})}
             />
 
-<<<<<<< HEAD
-            {/* Summary Banner */}
-            <SummaryBanner 
-              summary={activeSummary}
-              isLoading={isSummaryLoading}
-              type={selectedCabang === "Semua Cabang" ? "global" : "branch"}
-              branchName={selectedCabang !== "Semua Cabang" ? selectedCabang : undefined}
-            />
-=======
             {/* BMKG Warning Map */}
             <WeatherWarningMap selectedCabang={selectedCabang} />
 
@@ -714,7 +612,6 @@ export function Home() {
                 />
               </div>
             </div>
->>>>>>> origin/DesignFinal
 
             {/* Filter Toggle Bar */}
             <div

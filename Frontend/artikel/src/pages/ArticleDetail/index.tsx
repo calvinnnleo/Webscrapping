@@ -7,6 +7,7 @@ import { saveViewHistory } from "@/utils/history";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 import { useArticleScroll } from "./hooks";
 import { InfoBox, AIBox, MetaBar } from "./components";
+import { ContentRenderer } from "./ContentRenderer";
 import { RelatedArticles } from "./SectionComponents";
 import { WeatherBanner } from "@/components/sections/WeatherBanner";
 
@@ -147,11 +148,7 @@ export function ArticleDetail() {
 
   const infoItems = [
     { label: "Cabang", value: article.cabang },
-<<<<<<< HEAD
-    { label: "Sumber", value: article.source_id || article.cabang, url: article.url },
-=======
     { label: "Sumber", value: formatSource(article.source_id, article.cabang) },
->>>>>>> origin/DesignFinal
     {
       label: "Diterbitkan",
       value: new Date(article.publishedAt).toLocaleDateString("id-ID", {
@@ -175,9 +172,6 @@ export function ArticleDetail() {
       >
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center gap-6">
           <button
-<<<<<<< HEAD
-            onClick={() => navigate(-1)}
-=======
             onClick={() => {
               if (window.history.state && window.history.state.idx > 0) {
                 navigate(-1);
@@ -185,7 +179,6 @@ export function ArticleDetail() {
                 navigate("/?page=1", { state: { scrollToSection: "articles" } });
               }
             }}
->>>>>>> origin/DesignFinal
             className="border border-[#3A9542] text-[#3A9542] font-bold text-xs tracking-widest uppercase px-5 py-2 bg-transparent transition-all duration-300 hover:bg-[#3A9542] hover:text-white"
           >
             Back
@@ -212,9 +205,6 @@ export function ArticleDetail() {
         </div>
 
         <InfoBox items={infoItems} />
-<<<<<<< HEAD
-        <AIBox summary={article.summary} summaryJson={article.summaryJson} summaryStatus={article.summaryStatus} />
-=======
         <AIBox summary={article.summary} summary_json={article.summary_json} summarizedAt={article.summarized_at} />
 
         {/* BUTTON LIHAT KONTEN ASLI (DI ATAS KONTEN ASLI) */}
@@ -241,7 +231,6 @@ export function ArticleDetail() {
               : []
           }
         />
->>>>>>> origin/DesignFinal
 
         <div className="text-center mb-10 mt-20">
           <span className="tag-strip inline-block bg-[#3A9542] text-white px-3 py-0.5 text-xs font-bold tracking-widest uppercase mb-3">
@@ -265,18 +254,6 @@ export function ArticleDetail() {
         </div>
 
         <RelatedArticles articles={relatedArticlesFallback} cabang={article.cabang} />
-<<<<<<< HEAD
-
-        <div className="text-center mt-16 pt-10 border-t-[3px] border-[#e8f5e9]">
-          <button
-            onClick={() => navigate(-1)}
-            className="inline-flex items-center gap-4 bg-[#3A9542] text-white border-4 border-[#3A9542] font-black text-sm tracking-widest uppercase px-9 py-3 transition-all duration-300 hover:bg-[#2a7030] hover:border-[#2a7030] hover:shadow-lg hover:-translate-y-0.5"
-          >
-            ← Kembali ke Artikel
-          </button>
-        </div>
-=======
->>>>>>> origin/DesignFinal
       </div>
 
       <ScrollToTopButton />
