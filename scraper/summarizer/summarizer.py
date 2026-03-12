@@ -17,8 +17,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from .llm_providers import LLMProvider, LLMError
-from .prompts import PromptBuilder
+from .llm_providers import LLMProvider, LLMError  # type: ignore
+from .prompts import PromptBuilder  # type: ignore
 
 logger = logging.getLogger(__name__)
 
@@ -42,12 +42,12 @@ def extract_snippet(content_text: Optional[str], max_sentences: int = 2, max_cha
     sentences = re.split(r'(?<=[.!?。])\s+', text)
 
     # Take first N sentences
-    selected = sentences[:max_sentences]
+    selected = sentences[:max_sentences]  # type: ignore
     snippet = " ".join(selected)
 
     # Enforce char limit
     if len(snippet) > max_chars:
-        snippet = snippet[:max_chars].rsplit(" ", 1)[0] + "..."
+        snippet = snippet[:max_chars].rsplit(" ", 1)[0] + "..."  # type: ignore
 
     return snippet
 
@@ -189,7 +189,7 @@ class ArticleSummarizer:
 
         # Process in batches
         for i in range(0, len(articles), self.batch_size):
-            batch = articles[i:i + self.batch_size]
+            batch = articles[i:i + self.batch_size]  # type: ignore
             batch_num = (i // self.batch_size) + 1
             total_batches = (len(articles) + self.batch_size - 1) // self.batch_size
 
@@ -207,7 +207,7 @@ class ArticleSummarizer:
                         summary_json = results_map[article.id]
                         stats.succeeded += 1
                         if on_success:
-                            on_success(article.id, summary_json)
+                            on_success(article.id, summary_json)  # type: ignore
                     else:
                         # Batch didn't include this article → single fallback
                         logger.warning(f"Article {article.id} missing from batch result, trying single")
@@ -215,14 +215,14 @@ class ArticleSummarizer:
                             summary_json = self.summarize_single(article)
                             stats.succeeded += 1
                             if on_success:
-                                on_success(article.id, summary_json)
+                                on_success(article.id, summary_json)  # type: ignore
                         except Exception as e:
                             error_msg = f"Single fallback failed: {str(e)}"
                             stats.failed += 1
                             stats.errors.append(f"Article {article.id}: {error_msg}")
                             logger.error(f"Article {article.id} summary failed: {e}")
                             if on_failure:
-                                on_failure(article.id, error_msg)
+                                on_failure(article.id, error_msg)  # type: ignore
 
             except LLMError as e:
                 # Batch failed → try each article individually
@@ -233,14 +233,14 @@ class ArticleSummarizer:
                         summary_json = self.summarize_single(article)
                         stats.succeeded += 1
                         if on_success:
-                            on_success(article.id, summary_json)
+                            on_success(article.id, summary_json)  # type: ignore
                     except Exception as single_err:
                         error_msg = str(single_err)
                         stats.failed += 1
                         stats.errors.append(f"Article {article.id}: {error_msg}")
                         logger.error(f"Article {article.id} summary failed: {single_err}")
                         if on_failure:
-                            on_failure(article.id, error_msg)
+                            on_failure(article.id, error_msg)  # type: ignore
 
             except Exception as e:
                 logger.error(f"Batch {batch_num} unexpected error: {e}")
@@ -248,7 +248,7 @@ class ArticleSummarizer:
                 stats.errors.append(f"Batch {batch_num}: {str(e)}")
                 for article in batch:
                     if on_failure:
-                        on_failure(article.id, str(e))
+                        on_failure(article.id, str(e))  # type: ignore
 
         stats.log()
         return stats

@@ -78,97 +78,94 @@ const AIBox = ({ summary, summaryJson, summaryStatus }: { summary: string, summa
         {!isStructured ? (
           <p className="text-lg leading-relaxed mb-8 text-green-100 max-w-3xl">{summary}</p>
         ) : (
-          <div className="space-y-8 max-w-4xl">
-            {/* Kesimpulan Cepat / Summary */}
+          <div className="space-y-6 max-w-4xl">
+            {/* Ringkasan AI */}
             {(summaryJson?.one_liner || summaryJson?.summary) && (
               <div className="bg-white/10 p-5 rounded-lg border border-white/20">
                 <h3 className="text-sm font-bold uppercase tracking-wider text-green-200 mb-2 flex items-center gap-2">
-                  <span>⚡</span> Kesimpulan Cepat
+                  <span>⚡</span> Ringkasan AI
                 </h3>
-                <p className="text-xl font-medium text-white leading-relaxed">
-                  {summaryJson.one_liner || summaryJson.summary}
+                <p className="text-lg font-medium text-white leading-relaxed">
+                  "{summaryJson.one_liner || summaryJson.summary}"
                 </p>
               </div>
             )}
 
-            <div className="grid md:grid-cols-2 gap-8">
-              {/* Poin Utama */}
-              {summaryJson?.key_points && Array.isArray(summaryJson.key_points) && summaryJson.key_points.length > 0 && (
-                <div>
-                  <h3 className="text-sm font-bold uppercase tracking-wider text-green-200 mb-4 flex items-center gap-2">
-                    <span>📌</span> Poin Utama
-                  </h3>
-                  <ul className="space-y-3">
-                    {summaryJson.key_points.map((pt: string, i: number) => (
-                      <li key={i} className="flex items-start text-green-50">
-                        <span className="text-green-300 mr-3 mt-1 text-xs">▶</span>
-                        <span className="leading-relaxed">{pt}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Relevansi SPIL / Opportunity Signals */}
-              <div className="space-y-6">
-                {summaryJson?.spil_relevance && (
-                  <div className="bg-white/5 p-5 rounded-lg border border-white/10">
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-sm font-bold uppercase tracking-wider text-green-200 flex items-center gap-2">
-                        <span>🎯</span> Relevansi SPIL
-                      </h3>
-                      {typeof summaryJson.spil_relevance.score === 'number' && (
-                        <div className="bg-white/20 px-3 py-1 rounded text-xs font-bold">
-                          Skor: {summaryJson.spil_relevance.score}
-                        </div>
-                      )}
-                    </div>
-                    {summaryJson.spil_relevance.reasons && Array.isArray(summaryJson.spil_relevance.reasons) && (
-                       <ul className="space-y-2 mt-2">
-                        {summaryJson.spil_relevance.reasons.map((rs: string, i: number) => (
-                           <li key={i} className="text-sm text-green-100 flex items-start">
-                             <span className="text-green-400 mr-2 mt-1">●</span>
-                             {rs}
-                           </li>
-                        ))}
-                       </ul>
-                    )}
-                  </div>
-                )}
-
-                {summaryJson?.opportunity_signals && Array.isArray(summaryJson.opportunity_signals) && summaryJson.opportunity_signals.length > 0 && (
-                   <div className="bg-[#f0f9ff]/10 p-5 rounded-lg border border-blue-200/20">
-                     <h3 className="text-sm font-bold uppercase tracking-wider text-blue-200 mb-3 flex items-center gap-2">
-                        <span>💡</span> Peluang Bisnis
-                     </h3>
-                     <ul className="space-y-3">
-                        {summaryJson.opportunity_signals.map((opp: any, i: number) => (
-                           <li key={i} className="text-sm text-blue-50">
-                             <div className="font-bold text-blue-200 mb-1">{opp.type || 'Peluang'}</div>
-                             <div className="leading-relaxed opacity-90">{opp.desc || typeof opp === 'string' ? opp : JSON.stringify(opp)}</div>
-                           </li>
-                        ))}
-                     </ul>
-                   </div>
-                )}
-              </div>
-            </div>
-
-            {/* Tags display (new optimized format) */}
-            {summaryJson?.tags && Array.isArray(summaryJson.tags) && summaryJson.tags.length > 0 && (
-              <div className="pt-4 border-t border-white/10 flex items-center gap-4 flex-wrap text-xs">
-                 <span className="text-green-300 font-bold uppercase tracking-wider">Tags:</span>
-                 {summaryJson.tags.map((tag: string, i: number) => (
-                   <span key={`tag-${i}`} className="bg-white/10 px-2 py-1 rounded text-green-50 uppercase tracking-widest">#{tag}</span>
-                 ))}
+            {/* Poin Penting */}
+            {summaryJson?.key_points && Array.isArray(summaryJson.key_points) && summaryJson.key_points.length > 0 && (
+              <div className="bg-white/5 p-5 rounded-lg border border-white/10">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-green-200 mb-4 flex items-center gap-2">
+                  <span>📌</span> Poin Penting
+                </h3>
+                <ul className="space-y-3">
+                  {summaryJson.key_points.map((pt: string, i: number) => (
+                    <li key={i} className="flex items-start text-green-50">
+                      <span className="text-green-300 mr-3 mt-1 text-xs">▶</span>
+                      <span className="leading-relaxed">{pt}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 
-            {/* Relevansi SPIL Score (new optimized format fallback) */}
-            {!summaryJson?.spil_relevance && typeof summaryJson?.spil_score === 'number' && (
-              <div className="pt-4 border-t border-white/10 flex items-center justify-between text-sm w-full">
-                <span className="text-green-300 font-bold uppercase tracking-wider flex items-center gap-2"><span>🎯</span> Relevansi SPIL:</span>
-                <span className="bg-white/20 px-3 py-1 rounded text-xs font-bold">{summaryJson.spil_score}</span>
+            {/* Relevansi SPIL — supports both old (spil_relevance) and new (spil_score) format */}
+            {(() => {
+              const score = summaryJson?.spil_score ?? summaryJson?.spil_relevance?.score;
+              const reasons = summaryJson?.spil_relevance?.reasons;
+              if (score == null && !reasons) return null;
+              const scorePercent = typeof score === 'number' ? Math.round(score * 100) : null;
+              const scoreColor = scorePercent != null
+                ? scorePercent >= 70 ? 'bg-green-400' : scorePercent >= 40 ? 'bg-yellow-400' : 'bg-red-400'
+                : '';
+              return (
+                <div className="bg-white/5 p-5 rounded-lg border border-white/10">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-sm font-bold uppercase tracking-wider text-green-200 flex items-center gap-2">
+                      <span>🎯</span> Relevansi SPIL
+                    </h3>
+                    {scorePercent != null && (
+                      <div className="flex items-center gap-3">
+                        <div className="w-24 h-2 bg-white/10 rounded-full overflow-hidden">
+                          <div className={`h-full rounded-full ${scoreColor} transition-all`} style={{ width: `${scorePercent}%` }} />
+                        </div>
+                        <span className="bg-white/20 px-3 py-1 rounded text-xs font-bold min-w-[60px] text-center">
+                          {score}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  
+                  {/* Display spil_score_reason if available (new format) */}
+                  {summaryJson?.spil_score_reason && (
+                    <div className="mt-3 bg-white/10 p-3 rounded text-sm text-green-100 italic border border-green-500/20">
+                      <span className="font-bold text-green-300 not-italic mr-1">💡 Alasan:</span> 
+                      {summaryJson.spil_score_reason}
+                    </div>
+                  )}
+
+                  {reasons && Array.isArray(reasons) && (
+                    <ul className="space-y-2 mt-2">
+                      {reasons.map((rs: string, i: number) => (
+                        <li key={i} className="text-sm text-green-100 flex items-start">
+                          <span className="text-green-400 mr-2 mt-1">●</span>
+                          {rs}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Tags */}
+            {summaryJson?.tags && Array.isArray(summaryJson.tags) && summaryJson.tags.length > 0 && (
+              <div className="flex items-center gap-3 flex-wrap pt-2">
+                <span className="text-green-300 font-bold uppercase tracking-wider text-xs">🏷️ Tags:</span>
+                {summaryJson.tags.map((tag: string, i: number) => (
+                  <span key={`tag-${i}`} className="bg-white/15 px-3 py-1.5 rounded-full text-green-50 text-xs font-semibold tracking-wide border border-white/10">
+                    #{tag}
+                  </span>
+                ))}
               </div>
             )}
             

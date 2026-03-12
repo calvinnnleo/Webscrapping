@@ -72,6 +72,99 @@ def _run_summary_pipeline(tier: str, provider: str, batch_size: int, limit: int)
 
 # ==================== Endpoints ====================
 
+def _run_scrape_pipeline(branch_id: str = None, source_id: str = None):
+    """Background task to run scrape pipeline."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scraper"))
+
+    try:
+        from scraper.orchestrator import ScrapeOrchestrator
+        from config_loader import load_sources_config
+        from config_schema import AppConfig
+
+        config_path = Path(__file__).resolve().parents[3] / "scraper" / "scraper" / "config" / "sources.yaml"
+        if config_path.exists():
+            cfg = load_sources_config(config_path)
+            orchestrator = ScrapeOrchestrator(cfg, DATABASE_URL)
+            orchestrator.run_all()
+            logger.info("Scrape pipeline completed successfully")
+        else:
+            logger.error(f"Config not found: {config_path}")
+    except ImportError as e:
+        logger.warning(f"Scraper modules not available: {e}")
+        # Fallback: run the run_pipeline.py script directly
+        import subprocess
+        scraper_dir = str(Path(__file__).resolve().parents[3] / "scraper")
+        try:
+            result = subprocess.run(
+                [sys.executable, "run_pipeline.py"],
+                cwd=scraper_dir,
+                capture_output=True,
+                text=True,
+                timeout=600
+            )
+            logger.info(f"Scrape pipeline via subprocess: exit={result.returncode}")
+            if result.stdout:
+                logger.info(f"Stdout: {result.stdout[-500:]}")
+            if result.stderr:
+                logger.warning(f"Stderr: {result.stderr[-500:]}")
+        except Exception as sub_err:
+            logger.error(f"Scrape subprocess failed: {sub_err}")
+    except Exception as e:
+        logger.error(f"Scrape pipeline error: {e}")
+
+
+class ScrapeRequest(BaseModel):
+    """Request to trigger scraping."""
+    branch_id: Optional[str] = None
+    source_id: Optional[str] = None
+
+
+class ScrapeResponse(BaseModel):
+    """Scrape trigger response."""
+    run_id: str
+    status: str
+    message: str
+
+
+@router.post("/scrape/trigger", response_model=ScrapeResponse)
+def trigger_scrape(
+    request: ScrapeRequest,
+    background_tasks: BackgroundTasks,
+):
+    """
+    Trigger web scraping pipeline as a background task.
+    Scrapes articles from all configured sources.
+    """
+    run_id = f"scrape_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}"
+
+    background_tasks.add_task(
+        _run_scrape_pipeline,
+        branch_id=request.branch_id,
+        source_id=request.source_id,
+    )
+
+    # Log the trigger event
+    try:
+        from ..repository import ScrapeLogRepository
+        log_repo = ScrapeLogRepository(DATABASE_URL)
+        log_repo.log_info(
+            run_id=run_id,
+            stage="pipeline_trigger",
+            message=f"[scrape_trigger] Mulai proses scraping via manual trigger"
+        )
+    except Exception as e:
+        logger.warning(f"Failed to log scrape trigger: {e}")
+
+    return ScrapeResponse(
+        run_id=run_id,
+        status="started",
+        message="Scraping pipeline started in background",
+    )
+
+
 @router.post("/summaries/trigger", response_model=SummaryTriggerResponse)
 def trigger_summary(
     request: SummaryTriggerRequest,

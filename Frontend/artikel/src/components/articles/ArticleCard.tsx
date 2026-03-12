@@ -6,9 +6,19 @@ interface Props {
   article: Article;
 }
 
+/** Extract first paragraph from content, truncated with "..." */
+function getFirstParagraph(content?: string, maxLen = 150): string {
+  if (!content) return "";
+  const paragraphs = content.split(/\n\n|\r\n\r\n/).filter(p => p.trim().length > 20);
+  const first = (paragraphs[0] || content).trim();
+  if (first.length <= maxLen) return first;
+  return first.slice(0, maxLen).replace(/\s+\S*$/, "") + "...";
+}
+
 export function ArticleCard({ article }: Props) {
   const lastViewed = getLastViewed(article.id);
   const viewStatus = lastViewed ? formatRelativeTime(lastViewed) : "Belum dilihat";
+  const firstParagraph = getFirstParagraph(article.content);
 
   return (
     <Link to={`/article/${article.slug}`} className="group h-full block">
@@ -26,13 +36,6 @@ export function ArticleCard({ article }: Props) {
             >
               {article.cabang}
             </span>
-            
-            {/* AI Status Badge */}
-            {article.summaryStatus === 'done' ? (
-              <span className="ml-2 inline-flex items-center justify-center w-6 h-6 rounded-full bg-green-50 border border-green-200 text-sm" title="Sudah dirangkum AI">🤖</span>
-            ) : (
-              <span className="ml-2 inline-flex items-center justify-center w-6 h-6 rounded-full bg-orange-50 border border-orange-200 text-sm" title="Belum dirangkum">⏳</span>
-            )}
           </div>
 
           <div
@@ -83,9 +86,9 @@ export function ArticleCard({ article }: Props) {
           )}
         </div>
 
-        {/* 4. SUMMARY */}
+        {/* 4. FIRST PARAGRAPH / SUMMARY */}
         <p className="text-sm mb-6 line-clamp-3 min-h-[60px] text-gray-500 leading-relaxed flex-grow" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-          {article.summary}
+          {firstParagraph || article.summary || "Ringkasan belum tersedia..."}
         </p>
 
         {/* 5. FOOTER */}

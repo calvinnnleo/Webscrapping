@@ -4,7 +4,7 @@ Pydantic schemas for API request/response.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, date
 from typing import List, Optional
 from pydantic import BaseModel, Field
 
@@ -153,7 +153,7 @@ class WeatherResponse(BaseModel):
     weather_desc: Optional[str] = None
     wind_speed: Optional[float] = None
     wind_direction: Optional[str] = None
-    forecast_date: Optional[datetime] = None
+    forecast_date: Optional[date] = None
     scraped_at: datetime
 
 

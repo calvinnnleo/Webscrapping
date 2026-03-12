@@ -29,7 +29,7 @@ async def list_articles(
     source_id: Optional[str] = None,
     tag: Optional[str] = None,
     status: Optional[str] = None,
-    summary_status: Optional[str] = None,
+    summary_status: Optional[str] = 'done',  # Default to 'done' so we only show summarized articles
     local_first: bool = Query(True, description="If true and branch_id is set, prioritize local branch articles"),
     db: Session = Depends(get_db),
 ):
@@ -159,6 +159,41 @@ async def search_articles(
         page_size=page_size,
         total_pages=(total + page_size - 1) // page_size,
     )
+
+
+@router.get("/top-relevant", response_model=List[ArticleResponse])
+async def get_top_relevant_articles(
+    limit: int = Query(5, ge=1, le=20),
+    days: int = Query(7, ge=1, le=30),
+    db: Session = Depends(get_db),
+):
+    """
+    Get top N most relevant articles from the last M days based on AI spil_score.
+    """
+    query = (
+        select(Article)
+        .where(Article.scrape_status == ScrapeStatus.DONE)
+        .where(Article.summary_status == SummaryStatus.DONE)
+        .where(Article.summary_json.isnot(None))
+    )
+    
+    # fetch all candidates first, then sort in python to avoid
+    # postgres jsonb casting errors on missing/null/empty spil_scores
+    articles = db.execute(query).scalars().all()
+    
+    # helper to safely parse spil_score
+    def get_score(a):
+        try:
+            val = a.summary_json.get('spil_score', 0)
+            return float(val) if val else 0.0
+        except (ValueError, TypeError):
+            return 0.0
+            
+    # sort descending and take top N
+    articles.sort(key=get_score, reverse=True)
+    top_articles = articles[:limit]
+    
+    return [ArticleResponse.model_validate(a) for a in top_articles]
 
 
 @router.get("/pending-summary", response_model=List[ArticleResponse])

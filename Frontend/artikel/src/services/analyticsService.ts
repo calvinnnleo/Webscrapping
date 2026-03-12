@@ -267,3 +267,18 @@ export async function triggerSummary(tier: string = "articles", provider: string
     if (!resp.ok) throw new Error(`triggerSummary: ${resp.status}`);
     return resp.json();
 }
+
+export async function triggerScrape(branchId?: string, sourceId?: string) {
+    const resp = await fetch(`${BASE}/scrape/trigger`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            branch_id: branchId || null,
+            source_id: sourceId || null,
+        }),
+    });
+    if (!resp.ok) throw new Error(`triggerScrape: ${resp.status}`);
+    return resp.json();
+}

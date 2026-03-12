@@ -47,8 +47,8 @@ JUDUL: {title}
 {context_str}
 {content_snippet}
 
-JSON: {{"summary":"Maks 20 kata","spil_score":0.0,"tags":["tag1"]}}
-spil_score: 0.0-1.0 (relevansi SPIL)."""
+JSON: {{"summary":"Ringkasan 30-40 kata","key_points":["Poin 1","Poin 2","Poin 3"],"spil_score":0.0,"spil_score_reason":"alasan maks 15 kata","tags":["tag1"]}}
+spil_score: 0.0-1.0 (relevansi SPIL). spil_score_reason: Alasan singkat (maks 15 kata) memberikan skor tsb. key_points: 3 poin penting singkat."""
 
 
 def build_batch_article_prompt(
@@ -77,8 +77,8 @@ def build_batch_article_prompt(
 
 {articles_block}
 
-JSON array: {{"results":[{{"article_id":<ID>,"summary":"Maks 20 kata","spil_score":0.0,"tags":["tag"]}}]}}
-spil_score: 0.0-1.0 (relevansi SPIL). Harus {len(articles)} hasil."""
+JSON array: {{"results":[{{"article_id":<ID>,"summary":"Ringkasan 30-40 kata","key_points":["Poin 1","Poin 2","Poin 3"],"spil_score":0.0,"spil_score_reason":"alasan maks 15 kata","tags":["tag"]}}]}}
+spil_score: 0.0-1.0 (relevansi SPIL). spil_score_reason: Alasan singkat (maks 15 kata) memberikan skor tsb. key_points: 3 poin penting singkat. Harus {len(articles)} hasil."""
 
 
 def build_branch_summary_prompt(

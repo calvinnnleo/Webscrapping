@@ -232,6 +232,7 @@ class SummaryPipeline:
         """
         from backend.app.models import SummaryStatus
         from sqlalchemy import create_engine, text
+        import json
 
         logger.info("=" * 40)
         logger.info(f"Tier 1: Article Summaries | Run: {run_id}")
@@ -413,7 +414,6 @@ class SummaryPipeline:
                         try:
                             with _engine.connect() as conn:
                                 from sqlalchemy import text
-                                import json
                                 conn.execute(
                                     text("UPDATE articles SET related_sources = :rs WHERE id = :aid"),
                                     {"rs": json.dumps({"sources": related}), "aid": main_article.id}
@@ -714,8 +714,8 @@ class SummaryPipeline:
             )
 
         # Estimated tokens per article (prompt + completion) for pre-check
-        # Actual avg is ~200-300 tokens per article (batch mode) after optimization
-        EST_TOKENS_PER_ARTICLE = 500
+        # Actual avg is ~400-600 tokens per article (batch mode) with key_points
+        EST_TOKENS_PER_ARTICLE = 800
 
         # Process with batching + STRICT quota check
         stats = SummaryStats(total=len(articles))
@@ -776,7 +776,7 @@ class SummaryPipeline:
             # --- POST-BATCH QUOTA CHECK ---
             if _quota_exceeded:
                 logger.info("Quota exceeded during batch processing, stopping.")
-
+                break
         stats.log()
 
         # Cleanup

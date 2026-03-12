@@ -114,6 +114,20 @@ export async function fetchArticleById(
     }
 }
 
+/**
+ * Fetch top relevant articles within the last week based on AI score.
+ */
+export async function fetchTopRelevantArticles(limit: number = 5, days: number = 7): Promise<Article[]> {
+    try {
+        const resp = await fetch(`${BASE}/articles/top-relevant?limit=${limit}&days=${days}`);
+        if (!resp.ok) return [];
+        const data: ApiArticle[] = await resp.json();
+        return data.map(mapApiArticle);
+    } catch {
+        return [];
+    }
+}
+
 /* ------------------------------------------------------------------ */
 /*  Branches                                                           */
 /* ------------------------------------------------------------------ */

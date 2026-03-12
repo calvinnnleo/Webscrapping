@@ -20,6 +20,7 @@ import {
   fetchRunStats,
   fetchLLMQuota,
   triggerSummary,
+  triggerScrape,
   type DashboardStats,
   type BackendRunStats,
   type LLMQuota,
@@ -34,6 +35,11 @@ export function Analytics() {
   const [runStats, setRunStats] = useState<BackendRunStats[]>([]);
   const [llmQuota, setLlmQuota] = useState<LLMQuota | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // Trigger states
+  const [isScraping, setIsScraping] = useState(false);
+  const [isSummarizing, setIsSummarizing] = useState(false);
+  const [triggerMessage, setTriggerMessage] = useState<string | null>(null);
 
   // Load data from backend
   const loadData = useCallback(async (isSilent = false) => {
@@ -68,6 +74,36 @@ export function Analytics() {
     return () => clearInterval(interval);
   }, [loadData]);
 
+  const handleTriggerScrape = async () => {
+    setIsScraping(true);
+    setTriggerMessage(null);
+    try {
+      const result = await triggerScrape();
+      setTriggerMessage(`✅ Scraping dimulai! Run ID: ${result.run_id || 'started'}`);
+      setTimeout(() => loadData(true), 3000);
+    } catch (err) {
+      setTriggerMessage(`❌ Gagal memulai scraping: ${err}`);
+    } finally {
+      setIsScraping(false);
+      setTimeout(() => setTriggerMessage(null), 8000);
+    }
+  };
+
+  const handleTriggerSummary = async () => {
+    setIsSummarizing(true);
+    setTriggerMessage(null);
+    try {
+      const result = await triggerSummary("all", "gemini", 200);
+      setTriggerMessage(`✅ Summary AI dimulai! Run ID: ${result.run_id || 'started'}`);
+      setTimeout(() => loadData(true), 3000);
+    } catch (err) {
+      setTriggerMessage(`❌ Gagal memulai summary: ${err}`);
+    } finally {
+      setIsSummarizing(false);
+      setTimeout(() => setTriggerMessage(null), 8000);
+    }
+  };
+
   // Detect live activity (LLM Batch Processing)
   const liveBatchLog = activityLogs.find(
     (log) =>
@@ -82,48 +118,76 @@ export function Analytics() {
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
-        <div className="mb-8 flex items-center justify-between">
-          <div>
-            <h1 className="text-4xl font-bold mb-2">Analytics Dashboard</h1>
-            <p className="text-lg text-gray-600">
-              Monitoring scraping, LLM summarization, dan aktivitas sistem
-            </p>
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h1 className="text-4xl font-bold mb-2">Analytics Dashboard</h1>
+              <p className="text-lg text-gray-600">
+                Monitoring scraping, LLM summarization, dan aktivitas sistem
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              {loading && (
+                <div className="flex items-center gap-2 text-blue-600 text-sm font-medium animate-pulse">
+                  <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
+                  Updating...
+                </div>
+              )}
+              <button
+                onClick={() => loadData()}
+                disabled={loading}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-all"
+              >
+                Refresh
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-4">
-            {loading && (
-              <div className="flex items-center gap-2 text-blue-600 text-sm font-medium animate-pulse">
-                <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
-                Updating...
-              </div>
-            )}
+
+          {/* Action Buttons Row */}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="px-4 py-2 bg-purple-50 text-purple-700 rounded-lg text-sm border border-purple-200 font-medium flex items-center gap-2">
+              <span className="text-lg">🤖</span> Scraping & Summarize otomatis setiap hari jam 08:00 WIB
+            </div>
             <button
-              onClick={async () => {
-                if (window.confirm("Mulai proses ringkasan AI untuk 50 artikel pending?")) {
-                  try {
-                    setLoading(true);
-                    await triggerSummary("articles", "groq", 50);
-                    alert("Pipeline ringkasan berhasil dimulai di background.");
-                    loadData();
-                  } catch (err) {
-                    alert("Gagal memulai ringkasan: " + err);
-                  } finally {
-                    setLoading(false);
-                  }
-                }
-              }}
-              disabled={loading}
-              className="px-4 py-2 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 disabled:opacity-50 transition-all"
+              onClick={handleTriggerScrape}
+              disabled={isScraping}
+              className="px-4 py-2.5 bg-green-600 text-white rounded-lg text-sm font-bold hover:bg-green-700 disabled:opacity-50 transition-all flex items-center gap-2 shadow-sm"
             >
-              Mulai Ringkasan AI
+              {isScraping ? (
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              )}
+              {isScraping ? "Scraping..." : "Mulai Scraping Sekarang"}
             </button>
             <button
-              onClick={() => loadData()}
-              disabled={loading}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-all"
+              onClick={handleTriggerSummary}
+              disabled={isSummarizing}
+              className="px-4 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-bold hover:bg-indigo-700 disabled:opacity-50 transition-all flex items-center gap-2 shadow-sm"
             >
-              Refresh
+              {isSummarizing ? (
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+              )}
+              {isSummarizing ? "Summarizing..." : "Mulai Summary AI"}
             </button>
           </div>
+
+          {/* Trigger Feedback */}
+          {triggerMessage && (
+            <div className={`mt-3 px-4 py-2.5 rounded-lg text-sm font-medium border ${
+              triggerMessage.startsWith('✅')
+                ? 'bg-green-50 text-green-700 border-green-200'
+                : 'bg-red-50 text-red-700 border-red-200'
+            }`}>
+              {triggerMessage}
+            </div>
+          )}
         </div>
 
         {/* ============ LIVE ACTIVITY BANNER ============ */}

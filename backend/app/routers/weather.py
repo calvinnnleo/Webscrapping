@@ -9,17 +9,35 @@ Uses official BMKG API:
 from __future__ import annotations
 
 import sys
+import importlib.util
 from pathlib import Path
 from typing import Optional, List
 
 from fastapi import APIRouter, HTTPException
 
-# Add scraper to path for BMKG scraper
-SCRAPER_PATH = Path(__file__).resolve().parents[3] / "scraper"
-if str(SCRAPER_PATH) not in sys.path:
-    sys.path.insert(0, str(SCRAPER_PATH))
-
 from ..schemas import WeatherResponse
+
+# Directly load bmkg_scraper.py by file path to avoid broken relative imports
+# in scraper/__init__.py
+_BMKG_PATH = Path(__file__).resolve().parents[3] / "scraper" / "scraper" / "bmkg_scraper.py"
+
+def _load_bmkg_scraper():
+    """Load BMKGScraper directly from file, bypassing package __init__.py."""
+    if "bmkg_scraper" in sys.modules:
+        return sys.modules["bmkg_scraper"].BMKGScraper
+        
+    if not _BMKG_PATH.exists():
+        raise ImportError(f"bmkg_scraper.py not found at {_BMKG_PATH}")
+    spec = importlib.util.spec_from_file_location("bmkg_scraper", str(_BMKG_PATH))
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Could not create module spec for {_BMKG_PATH}")
+    mod = importlib.util.module_from_spec(spec)
+    
+    # Must add to sys.modules BEFORE exec_module so dataclasses can resolve type hints!
+    sys.modules["bmkg_scraper"] = mod
+    
+    spec.loader.exec_module(mod)
+    return mod.BMKGScraper
 
 router = APIRouter(prefix="/weather", tags=["weather"])
 
@@ -53,7 +71,7 @@ async def get_weather_for_branch(branch_id: str):
     city = BRANCH_CITY_MAP[branch_lower]
 
     try:
-        from scraper.bmkg_scraper import BMKGScraper
+        BMKGScraper = _load_bmkg_scraper()
 
         scraper = BMKGScraper()
         try:
@@ -81,16 +99,18 @@ async def get_weather_for_branch(branch_id: str):
         )
 
     except ImportError:
+        import traceback
         raise HTTPException(
             status_code=500,
-            detail="BMKG scraper module not available",
+            detail=f"BMKG scraper import error: {traceback.format_exc()}",
         )
     except HTTPException:
         raise
     except Exception as e:
+        import traceback
         raise HTTPException(
             status_code=500,
-            detail=f"Error fetching weather: {str(e)}",
+            detail=f"Error fetching weather: {traceback.format_exc()}",
         )
 
 
@@ -102,7 +122,7 @@ async def get_all_weather():
     Uses BMKG official API for each branch location.
     """
     try:
-        from scraper.bmkg_scraper import BMKGScraper
+        BMKGScraper = _load_bmkg_scraper()
 
         scraper = BMKGScraper()
         try:
@@ -127,14 +147,16 @@ async def get_all_weather():
         ]
 
     except ImportError:
+        import traceback
         raise HTTPException(
             status_code=500,
-            detail="BMKG scraper module not available",
+            detail=f"BMKG scraper import error: {traceback.format_exc()}",
         )
     except Exception as e:
+        import traceback
         raise HTTPException(
             status_code=500,
-            detail=f"Error fetching weather: {str(e)}",
+            detail=f"Error fetching weather: {traceback.format_exc()}",
         )
 
 
@@ -147,7 +169,7 @@ async def get_weather_alerts():
     Returns current weather warnings across Indonesia.
     """
     try:
-        from scraper.bmkg_scraper import BMKGScraper
+        BMKGScraper = _load_bmkg_scraper()
 
         scraper = BMKGScraper()
         try:

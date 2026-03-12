@@ -10,7 +10,7 @@ import { FilterSection } from "@/components/sections/FilterSection";
 import { SearchSection } from "@/components/sections/SearchSection";
 import { SummaryBanner } from "@/components/sections/SummaryBanner";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
-import { fetchGlobalSummaries, fetchBranchSummaries } from "@/services/articleService";
+import { fetchGlobalSummaries, fetchBranchSummaries, fetchTopRelevantArticles } from "@/services/articleService";
 import type { AggregatedSummary } from "@/services/articleService";
 
 /** Map BMKG weather_desc to the condition keys WeatherBanner understands */
@@ -147,7 +147,25 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
                   {String(index + 1).padStart(2, "0")}
                 </div>
 
-                <h3 className="diag-title mb-6">{article.title}</h3>
+                <h3 className="diag-title mb-4">{article.title}</h3>
+
+                {/* Relevance Score */}
+                {article.summaryJson?.spil_score != null && (
+                  <div className="mb-3">
+                    <div className="inline-flex items-center gap-1.5 bg-white/80 border border-[#3A9542]/20 rounded-full px-3 py-1">
+                      <span className="text-xs">🎯</span>
+                      <span className="text-xs font-black text-[#3A9542]" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                        {Number(article.summaryJson.spil_score).toFixed(1)}
+                      </span>
+                    </div>
+                    {article.summaryJson?.spil_score_reason && (
+                      <p className="text-[10px] text-gray-500 mt-1.5 leading-tight italic line-clamp-2"
+                        style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                        {article.summaryJson.spil_score_reason}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 <div className="flex flex-col items-center gap-3">
                   <div className="flex items-center gap-1.5">
@@ -205,9 +223,6 @@ export function Home() {
   const [selectedCategories, setSelectedCategories] = useState<string[]>(
     searchParams.get('categories') ? searchParams.get('categories')!.split(',') : []
   );
-  const [selectedSummaryStatus, setSelectedSummaryStatus] = useState<string>(
-    searchParams.get('aiStatus') || 'all'
-  );
   const [searchQuery, setSearchQuery] = useState<string>(
     searchParams.get('q') || ""
   );
@@ -219,7 +234,7 @@ export function Home() {
   );
   const [isFilterOpen, setIsFilterOpen] = useState(
     // Auto-open filter panel if any filters are active (e.g. restored from URL)
-    !!(searchParams.get('cabang') || searchParams.get('categories') || searchParams.get('aiStatus') || searchParams.get('q'))
+    !!(searchParams.get('cabang') || searchParams.get('categories') || searchParams.get('q'))
   );
 
   // Sync filter state → URL search params
@@ -227,12 +242,11 @@ export function Home() {
     const params: Record<string, string> = {};
     if (selectedCabang !== 'Semua Cabang') params.cabang = selectedCabang;
     if (selectedCategories.length > 0) params.categories = selectedCategories.join(',');
-    if (selectedSummaryStatus !== 'all') params.aiStatus = selectedSummaryStatus;
     if (searchQuery.trim()) params.q = searchQuery.trim();
     if (currentPage > 1) params.page = String(currentPage);
     if (articlesPerPage !== 12) params.perPage = String(articlesPerPage);
     setSearchParams(params, { replace: true });
-  }, [selectedCabang, selectedCategories, selectedSummaryStatus, searchQuery, currentPage, articlesPerPage, setSearchParams]);
+  }, [selectedCabang, selectedCategories, searchQuery, currentPage, articlesPerPage, setSearchParams]);
 
   useEffect(() => {
     syncFiltersToUrl();
@@ -255,7 +269,6 @@ export function Home() {
       branchId: branchArg,
       search: searchQuery.trim().length >= 2 ? searchQuery.trim() : undefined,
       tag: selectedCategories.length === 1 ? selectedCategories[0] : undefined,
-      summaryStatus: selectedSummaryStatus !== 'all' ? selectedSummaryStatus : undefined,
     })
       .then((res) => {
         setArticles(res.articles);
@@ -263,12 +276,12 @@ export function Home() {
         setTotalPages(res.totalPages);
       })
       .catch(() => { });
-  }, [selectedCabang, searchQuery, currentPage, articlesPerPage, selectedCategories, selectedSummaryStatus]);
+  }, [selectedCabang, searchQuery, currentPage, articlesPerPage, selectedCategories]);
 
   // Fetch top 5 once for the hero section
   useEffect(() => {
-    fetchArticles({ page: 1, pageSize: 5 })
-      .then((res) => setTopArticles(res.articles.slice(0, 5)))
+    fetchTopRelevantArticles(5, 7)
+      .then((res) => setTopArticles(res))
       .catch(() => { });
   }, []);
 
@@ -351,11 +364,6 @@ export function Home() {
     setCurrentPage(1);
   };
 
-  const handleSummaryStatusChange = (status: string) => {
-    setSelectedSummaryStatus(status);
-    setCurrentPage(1);
-  };
-
   // Client-side multi-category filter on server result (backend only supports 1 tag at a time)
   const filteredArticles = selectedCategories.length > 1
     ? articles.filter((a: Article) => a.category.some((c: string) => selectedCategories.includes(c)))
@@ -380,12 +388,11 @@ export function Home() {
     setSearchQuery("");
     setSelectedCabang("Semua Cabang");
     setSelectedCategories([]);
-    setSelectedSummaryStatus('all');
     setCurrentPage(1);
   };
 
   const activeFilterCount =
-    (selectedCabang !== "Semua Cabang" ? 1 : 0) + selectedCategories.length + (selectedSummaryStatus !== 'all' ? 1 : 0);
+    (selectedCabang !== "Semua Cabang" ? 1 : 0) + selectedCategories.length;
 
   return (
     <div className="font-[DM_Sans] bg-[#f9faf7] min-h-screen">
@@ -485,13 +492,11 @@ export function Home() {
                 <FilterSection
                   selectedCabang={selectedCabang}
                   selectedCategories={selectedCategories}
-                  selectedSummaryStatus={selectedSummaryStatus}
                   articlesPerPage={articlesPerPage}
                   perPageOptions={perPageOptions}
                   onCabangChange={handleCabangChange}
                   onCategoryToggle={handleCategoryToggle}
                   onCategoryReset={handleCategoryReset}
-                  onSummaryStatusChange={handleSummaryStatusChange}
                   onPerPageChange={handlePerPageChange}
                 />
               </div>

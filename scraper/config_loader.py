@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from pathlib import Path
-import yaml  # pip install pyyaml
-from config_schema import SourcesRootConfig
+import yaml  # type: ignore  # pip install pyyaml
+from config_schema import SourcesRootConfig  # type: ignore
 
 
 class ConfigLoadError(RuntimeError):
