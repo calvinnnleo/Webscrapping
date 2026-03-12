@@ -1,4 +1,6 @@
 ALTER TABLE articles
 ADD COLUMN content_clean TEXT,
-ADD COLUMN clean_version VARCHAR(20) NOT NULL DEFAULT '1.0',
+ADD COLUMN clean_version VARCHAR
+(20) NOT NULL DEFAULT '1.0',
 ADD COLUMN cleaned_at TIMESTAMP;
+

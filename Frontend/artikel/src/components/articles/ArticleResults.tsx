@@ -66,7 +66,7 @@ export function ArticleResults({
           {searchQuery && ` | Pencarian: "${searchQuery}"`}
           {selectedCabang !== "Semua Cabang" && ` | Cabang: ${selectedCabang}`}
           {selectedCategories.length > 0 &&
-            ` | Kategori: ${ selectedCategories.join(", ")}`}
+            ` | Kategori: ${selectedCategories.join(", ")}`}
         </p>
       </div>
 
@@ -95,7 +95,10 @@ export function ArticleResults({
 
       {/* RESPONSIVE PAGINATION */}
       {totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t-2 border-gray-200">
+        <div
+          className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t-2 border-gray-200"
+          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+        >
           {/* Page Info */}
           <div className="text-sm text-gray-600 font-medium">
             Halaman {currentPage} dari {totalPages} ({totalItems} total artikel)
@@ -115,7 +118,7 @@ export function ArticleResults({
             </button>
 
             {/* Page Numbers */}
-            <div className="flex items-center gap-1 md:gap-2"> 
+            <div className="flex items-center gap-1 md:gap-2">
               {getPageNumbers().map((page, index) => (
                 <React.Fragment key={index}>
                   {page === "..." ? (
@@ -125,11 +128,10 @@ export function ArticleResults({
                   ) : (
                     <button
                       onClick={() => onPageChange(page as number)}
-                      className={`px-3 md:px-4 py-2 border-2 rounded-lg text-xs md:text-sm font-medium transition-all ${
-                        page === currentPage
+                      className={`px-3 md:px-4 py-2 border-2 rounded-lg text-xs md:text-sm font-medium transition-all ${page === currentPage
                           ? "bg-[#3A9542] text-white border-[#3A9542]"
                           : "border-gray-300 hover:bg-gray-100"
-                      }`}
+                        }`}
                     >
                       {page}
                     </button>

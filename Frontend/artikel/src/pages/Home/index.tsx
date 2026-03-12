@@ -1,36 +1,36 @@
 // src/pages/Home.tsx
 
+<<<<<<< HEAD
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation, useSearchParams, Link } from "react-router-dom";
+=======
+import { useState, useEffect, useRef } from "react";
+import { useLocation, Link, useSearchParams } from "react-router-dom";
+>>>>>>> origin/DesignFinal
 import type { Article } from "@/types/Article";
 import { fetchArticles, fetchWeatherAll } from "@/services/articleService";
 import { ArticleResults } from "@/components/articles/ArticleResults";
 import { WeatherBanner } from "@/components/sections/WeatherBanner";
+import { WeatherWarningMap } from "@/components/WeatherWarningMap";
 import { FilterSection } from "@/components/sections/FilterSection";
 import { SearchSection } from "@/components/sections/SearchSection";
 import { SummaryBanner } from "@/components/sections/SummaryBanner";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
+<<<<<<< HEAD
 import { fetchGlobalSummaries, fetchBranchSummaries, fetchTopRelevantArticles } from "@/services/articleService";
 import type { AggregatedSummary } from "@/services/articleService";
+=======
+import { cabangList } from "@/constants/cabang";
+import { AIBox } from "@/pages/ArticleDetail/components";
 
-/** Map BMKG weather_desc to the condition keys WeatherBanner understands */
-function mapCondition(desc: string | null): string {
-  if (!desc) return "Cerah";
-  const d = desc.toLowerCase();
-  if (d.includes("hujan") || d.includes("rain")) return "Hujan Ringan";
-  if (d.includes("berawan") || d.includes("cloud")) return "Cerah Berawan";
-  if (d.includes("cerah") || d.includes("clear")) return "Cerah";
-  if (d.includes("kabut") || d.includes("fog")) return "Berawan";
-  if (d.includes("badai") || d.includes("storm")) return "Hujan Ringan";
-  return "Cerah Berawan";
-}
+>>>>>>> origin/DesignFinal
+
 
 // ── DIAGONAL SPLIT TOP 5 ──
 function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Article[]; onScrollToArticles: () => void }) {
-  const [activeIndex, setActiveIndex] = useState(0);
-
   return (
     <section
+      id="diag-top5-section"
       className="relative overflow-hidden min-h-screen flex items-center justify-center py-20"
       style={{ background: "#f9faf7" }}
     >
@@ -121,32 +121,28 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
 
         <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-0">
           {topArticles.map((article, index) => {
-            const isStay = activeIndex === index;
-
             return (
               <Link
                 key={article.id}
                 to={`/article/${article.slug}`}
-                onMouseEnter={() => setActiveIndex(index)}
-                className="group h-full block diag-item relative px-7 py-14 border-r border-black/10 last:border-r-0 cursor-pointer text-center"
+                className="group h-full block diag-item relative px-7 py-16 border-r border-black/10 last:border-r-0 cursor-pointer text-center overflow-hidden"
                 style={{
-                  background: isStay
-                    ? "linear-gradient(135deg, rgba(58,149,66,0.18) 0%, rgba(44,125,50,0.18) 100%)"
-                    : "linear-gradient(135deg, rgba(0,0,0,0.03) 0%, rgba(0,0,0,0.06) 100%)",
-                  transform: isStay ? "translateY(-20px)" : "translateY(0)",
+                  background: "linear-gradient(135deg, rgba(0,0,0,0.03) 0%, rgba(0,0,0,0.06) 100%)"
                 }}
               >
+                {/* Number fixed at top left */}
                 <div
-                  className="diag-number mb-7"
+                  className="diag-number absolute top-4 left-6 z-20"
                   style={{
-                    color: isStay ? "#3A9542" : "rgba(26,31,26,0.08)",
-                    transform: isStay ? "scale(1.2)" : "scale(1)",
-                    display: "inline-block",
+                    color: "#3A9542",
+                    fontSize: "4rem", // Adjusted size to be smaller/static
+                    opacity: 0.9,
                   }}
                 >
-                  {String(index + 1).padStart(2, "0")}
+                  {String(index + 1)}
                 </div>
 
+<<<<<<< HEAD
                 <h3 className="diag-title mb-4">{article.title}</h3>
 
                 {/* Relevance Score */}
@@ -164,10 +160,25 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
                         {article.summaryJson.spil_score_reason}
                       </p>
                     )}
+=======
+                {/* Subtle Background Image */}
+                {article.image && (
+                  <div
+                    className="absolute inset-0 z-0 pointer-events-none mix-blend-overlay opacity-30"
+                  >
+                    <img
+                      src={article.image}
+                      alt=""
+                      className="w-full h-full object-cover filter grayscale"
+                      onError={(e) => (e.target as HTMLImageElement).style.display = 'none'}
+                    />
+>>>>>>> origin/DesignFinal
                   </div>
                 )}
 
-                <div className="flex flex-col items-center gap-3">
+                <h3 className="diag-title mb-6 mt-8 relative z-10">{article.title}</h3>
+
+                <div className="flex flex-col items-center gap-3 relative z-10">
                   <div className="flex items-center gap-1.5">
                     <svg className="w-3 h-3 text-[#3A9542]" fill="currentColor" viewBox="0 0 20 20">
                       <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
@@ -208,6 +219,165 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
   );
 }
 
+// ── CABANG FILTER BAR (above WeatherBanner) ──
+function CabangFilterBar({
+  selectedCabang,
+  onCabangChange,
+}: {
+  selectedCabang: string;
+  onCabangChange: (cabang: string) => void;
+}) {
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [cabangSearchQuery, setCabangSearchQuery] = useState("");
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const filteredCabangList = cabangList.filter((cabang) =>
+    cabang.toLowerCase().includes(cabangSearchQuery.toLowerCase())
+  );
+
+  const handleCabangChange = (cabang: string) => {
+    onCabangChange(cabang);
+    setIsDropdownOpen(false);
+    setCabangSearchQuery("");
+  };
+
+  return (
+    <div
+      className="px-4 sm:px-6 lg:px-8 py-5 border-b border-[#d4e8d4]"
+      style={{ background: "rgba(212,232,212,0.15)", fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+    >
+      <h3 className="font-bold text-sm mb-3 text-[#1a1f1a] flex items-center gap-2">
+        <svg className="w-4 h-4 text-[#3A9542]" fill="currentColor" viewBox="0 0 20 20">
+          <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
+        </svg>
+        Cabang:
+      </h3>
+
+      <div className="relative" ref={dropdownRef}>
+        <div
+          onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+          className={`w-full px-4 py-3 border-2 rounded-lg bg-white cursor-pointer flex justify-between items-center transition-all ${isDropdownOpen
+            ? "border-[#3A9542] rounded-b-none"
+            : "border-gray-300 hover:border-gray-500"
+            }`}
+        >
+          <span className="text-gray-700 font-medium text-sm">{selectedCabang}</span>
+          <span
+            className={`transform transition-transform text-gray-500 ${isDropdownOpen ? "rotate-180" : ""
+              }`}
+          >
+            ▼
+          </span>
+        </div>
+
+        {isDropdownOpen && (
+          <div className="absolute z-50 w-full bg-white border-2 border-t-0 border-[#3A9542] rounded-b-lg shadow-xl max-h-96 overflow-y-auto">
+            {/* Search Box */}
+            <div className="sticky top-0 bg-white p-3 border-b-2 border-gray-200 z-10">
+              <div className="relative">
+                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Cari cabang..."
+                  value={cabangSearchQuery}
+                  onChange={(e) => setCabangSearchQuery(e.target.value)}
+                  className="w-full pl-10 pr-10 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-[#3A9542] text-sm"
+                  onClick={(e) => e.stopPropagation()}
+                />
+                {cabangSearchQuery && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCabangSearchQuery("");
+                    }}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-black transition-colors"
+                    aria-label="Clear search"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Semua Cabang Option */}
+            <div
+              onClick={(e) => {
+                e.stopPropagation();
+                handleCabangChange("Semua Cabang");
+              }}
+              className="flex items-center gap-2 px-3 py-3 bg-gray-50 hover:bg-gray-100 cursor-pointer border-b border-gray-200 sticky top-[65px] z-10"
+            >
+              <input
+                type="radio"
+                name="cabang-filter"
+                checked={selectedCabang === "Semua Cabang"}
+                onChange={() => handleCabangChange("Semua Cabang")}
+                className="w-4 h-4 cursor-pointer accent-[#3A9542]"
+                onClick={(e) => e.stopPropagation()}
+              />
+              <span className="font-semibold text-sm">Semua Cabang</span>
+            </div>
+
+            {/* Options List */}
+            <div>
+              {filteredCabangList.length > 0 ? (
+                filteredCabangList.map((cabang) => (
+                  <div
+                    key={cabang}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleCabangChange(cabang);
+                    }}
+                    className="flex items-center gap-2 px-3 py-2 hover:bg-gray-50 cursor-pointer transition-colors"
+                  >
+                    <input
+                      type="radio"
+                      name="cabang-filter"
+                      checked={selectedCabang === cabang}
+                      onChange={() => handleCabangChange(cabang)}
+                      className="w-4 h-4 cursor-pointer accent-[#3A9542]"
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                    <label className="cursor-pointer flex-1 text-sm font-medium">
+                      {cabang}
+                    </label>
+                  </div>
+                ))
+              ) : (
+                <div className="px-3 py-4 text-center text-gray-500 text-sm">
+                  Tidak ada cabang yang sesuai
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Selected Badge */}
+      {selectedCabang !== "Semua Cabang" && (
+        <div className="flex flex-wrap gap-2 mt-3">
+          <div className="flex items-center gap-2 bg-[#3A9542] text-white px-3 py-1.5 rounded-full text-sm">
+            <span>{selectedCabang}</span>
+            <button
+              onClick={() => handleCabangChange("Semua Cabang")}
+              className="hover:opacity-70 font-bold text-lg leading-none"
+              aria-label={`Remove ${selectedCabang}`}
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── HOME PAGE ──
 export function Home() {
   const location = useLocation();
@@ -216,6 +386,7 @@ export function Home() {
 
   const [searchParams, setSearchParams] = useSearchParams();
 
+<<<<<<< HEAD
   // Read initial filter state from URL params (restores on Back navigation)
   const [selectedCabang, setSelectedCabang] = useState<string>(
     searchParams.get('cabang') || "Semua Cabang"
@@ -251,6 +422,57 @@ export function Home() {
   useEffect(() => {
     syncFiltersToUrl();
   }, [syncFiltersToUrl]);
+=======
+  // Read state from URL or use defaults
+  const currentPage = parseInt(searchParams.get("page") || "1", 10);
+  const articlesPerPage = parseInt(searchParams.get("perPage") || "12", 10);
+
+  // Create helper to update URL params
+  const updateUrlParams = (changes: Record<string, any>) => {
+    const newParams = new URLSearchParams(searchParams);
+
+    // Clear page if it's implicitly reset
+    if (changes.page === 1) {
+      newParams.delete("page");
+    } else if (changes.page) {
+      newParams.set("page", String(changes.page));
+    }
+
+    if (changes.perPage === 12) {
+      newParams.delete("perPage");
+    } else if (changes.perPage) {
+      newParams.set("perPage", String(changes.perPage));
+    }
+
+    if (changes.cabang !== undefined) {
+      if (changes.cabang === "Semua Cabang" || changes.cabang === "") {
+        newParams.delete("cabang");
+      } else {
+        newParams.set("cabang", changes.cabang);
+      }
+    }
+
+    if (changes.categories !== undefined) {
+      newParams.delete("category");
+      changes.categories.forEach((c: string) => newParams.append("category", c));
+    }
+
+    if (changes.search !== undefined) {
+      if (!changes.search) {
+        newParams.delete("search");
+      } else {
+        newParams.set("search", changes.search);
+      }
+    }
+
+    setSearchParams(newParams, { replace: true });
+  };
+
+  const [selectedCabang, setSelectedCabang] = useState<string>(searchParams.get("cabang") || "Semua Cabang");
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(searchParams.getAll("category"));
+  const [searchQuery, setSearchQuery] = useState<string>(searchParams.get("search") || "");
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+>>>>>>> origin/DesignFinal
 
   const perPageOptions = [6, 8, 12, 20, 30];
 
@@ -263,12 +485,18 @@ export function Home() {
   // Refetch whenever filter / page / perPage changes
   useEffect(() => {
     const branchArg = selectedCabang !== "Semua Cabang" ? selectedCabang.toLowerCase() : undefined;
+
+    // Separate "Relevan SPIL" from regular tag categories
+    const isSpilRelevant = selectedCategories.includes("Relevan SPIL");
+    const tagCategories = selectedCategories.filter((c) => c !== "Relevan SPIL");
+
     fetchArticles({
       page: currentPage,
       pageSize: articlesPerPage,
       branchId: branchArg,
       search: searchQuery.trim().length >= 2 ? searchQuery.trim() : undefined,
-      tag: selectedCategories.length === 1 ? selectedCategories[0] : undefined,
+      tag: tagCategories.length === 1 ? tagCategories[0] : undefined,
+      spilRelevant: isSpilRelevant || undefined,
     })
       .then((res) => {
         setArticles(res.articles);
@@ -278,10 +506,15 @@ export function Home() {
       .catch(() => { });
   }, [selectedCabang, searchQuery, currentPage, articlesPerPage, selectedCategories]);
 
-  // Fetch top 5 once for the hero section
+  // Fetch top 5 once for the hero section (highest SPIL Relevance)
   useEffect(() => {
+<<<<<<< HEAD
     fetchTopRelevantArticles(5, 7)
       .then((res) => setTopArticles(res))
+=======
+    fetchArticles({ page: 1, pageSize: 5, sortBy: "spil_relevance" })
+      .then((res) => setTopArticles(res.articles.slice(0, 5)))
+>>>>>>> origin/DesignFinal
       .catch(() => { });
   }, []);
 
@@ -297,7 +530,7 @@ export function Home() {
           list.map((w: any) => ({
             location: w.city || w.branch_id,
             temperature: w.temperature ?? 30,
-            condition: mapCondition(w.weather_desc),
+            condition: w.weather_desc || "Cerah",
             humidity: w.humidity ?? 75,
             wind: w.wind_speed ?? 0,
           }))
@@ -339,48 +572,54 @@ export function Home() {
 
   const handleCabangChange = (cabang: string) => {
     setSelectedCabang(cabang);
-    setCurrentPage(1);
+    updateUrlParams({ page: 1, cabang });
   };
 
   const handleCategoryToggle = (category: string) => {
-    setSelectedCategories((prev: string[]) =>
-      prev.includes(category) ? prev.filter((c: string) => c !== category) : [...prev, category]
-    );
-    setCurrentPage(1);
+    let newCategories: string[];
+    setSelectedCategories((prev: string[]) => {
+      newCategories = prev.includes(category) ? prev.filter((c: string) => c !== category) : [...prev, category];
+      return newCategories;
+    });
+    // Need a tiny timeout or just use the local val to update URL correctly
+    setTimeout(() => {
+      updateUrlParams({ page: 1, categories: newCategories });
+    }, 0);
   };
 
   const handleCategoryReset = () => {
     setSelectedCategories([]);
-    setCurrentPage(1);
+    updateUrlParams({ page: 1, categories: [] });
   };
 
   const handleSearchChange = (value: string) => {
     setSearchQuery(value);
-    setCurrentPage(1);
+    updateUrlParams({ page: 1, search: value });
   };
 
   const handlePerPageChange = (value: number) => {
-    setArticlesPerPage(value);
-    setCurrentPage(1);
+    updateUrlParams({ page: 1, perPage: value });
   };
 
   // Client-side multi-category filter on server result (backend only supports 1 tag at a time)
-  const filteredArticles = selectedCategories.length > 1
-    ? articles.filter((a: Article) => a.category.some((c: string) => selectedCategories.includes(c)))
+  // "Relevan SPIL" is handled server-side, so exclude it from client-side tag filtering
+  const tagCategories = selectedCategories.filter((c) => c !== "Relevan SPIL");
+  const filteredArticles = tagCategories.length > 1
+    ? articles.filter((a: Article) => a.category.some((c: string) => tagCategories.includes(c)))
     : articles;
 
-  const effectiveTotalItems = selectedCategories.length > 1 ? filteredArticles.length : totalItems;
-  const effectiveTotalPages = selectedCategories.length > 1
+  const effectiveTotalItems = tagCategories.length > 1 ? filteredArticles.length : totalItems;
+  const effectiveTotalPages = tagCategories.length > 1
     ? Math.max(1, Math.ceil(effectiveTotalItems / articlesPerPage))
     : totalPages;
   const safePage = Math.min(currentPage, effectiveTotalPages);
-  const paginatedArticles = selectedCategories.length > 1
+  const paginatedArticles = tagCategories.length > 1
     ? filteredArticles.slice((safePage - 1) * articlesPerPage, safePage * articlesPerPage)
     : filteredArticles;
 
   const handlePageChange = (page: number) => {
     if (page < 1 || page > effectiveTotalPages) return;
-    setCurrentPage(page);
+    updateUrlParams({ page });
     scrollToArticles();
   };
 
@@ -388,14 +627,14 @@ export function Home() {
     setSearchQuery("");
     setSelectedCabang("Semua Cabang");
     setSelectedCategories([]);
-    setCurrentPage(1);
+    updateUrlParams({ page: 1, search: "", cabang: "Semua Cabang", categories: [] });
   };
 
   const activeFilterCount =
     (selectedCabang !== "Semua Cabang" ? 1 : 0) + selectedCategories.length;
 
   return (
-    <div className="font-[DM_Sans] bg-[#f9faf7] min-h-screen">
+    <div className="bg-[#f9faf7] min-h-screen font-sans" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
 
       <DiagonalTop5 topArticles={topArticles} onScrollToArticles={scrollToArticles} />
 
@@ -406,20 +645,40 @@ export function Home() {
         >
 
           <div className="text-center mb-10">
-            <span className="inline-block bg-[#3A9542] text-white text-xs font-bold tracking-widest uppercase px-3.5 py-1 rounded mb-3.5">
+            <span className="inline-block bg-[#3A9542] text-white text-xs font-bold tracking-widest uppercase px-3.5 py-1 rounded mb-3.5"
+              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
               Konten Terbaru
             </span>
             <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-[#1a1f1a] mb-3 tracking-tight"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-              Artikel Terbaru
+              Informasi Terbaru
             </h2>
             <p className="text-base text-[#6b7c6b] max-w-2xl mx-auto leading-relaxed" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-              Jelajahi koleksi artikel terbaru kami. Gunakan filter untuk menemukan konten yang
+              Jelajahi koleksi <span className="font-bold">informasi</span> dan <span className="font-bold">artikel</span> terbaru. Gunakan <span className="font-bold">filter</span> untuk menemukan konten yang
               sesuai dengan kebutuhan Anda
             </p>
           </div>
 
           <div className="rounded-2xl overflow-hidden bg-white border-2 border-[#d4e8d4] shadow-xl">
+
+            {/* Filter Cabang — di atas WeatherBanner */}
+            <CabangFilterBar
+              selectedCabang={selectedCabang}
+              onCabangChange={handleCabangChange}
+            />
+
+            {/* Penjelasan klik cuaca → detail cabang */}
+            <div
+              className="flex items-center gap-2 px-4 sm:px-6 lg:px-8 py-2.5 border-b border-[#d4e8d4]"
+              style={{ background: "rgba(58,149,66,0.04)", fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            >
+              <svg className="w-4 h-4 text-[#3A9542] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <p className="text-xs text-[#6b7c6b] leading-relaxed">
+                <span className="font-semibold text-[#3A9542]">Tips:</span> <span className="font-bold">Tekan cuaca cabang untuk melihat halaman detail cabang tersebut</span>
+              </p>
+            </div>
 
             {/* WeatherBanner — uses real BMKG data when loaded, own defaults while loading */}
             <WeatherBanner
@@ -427,6 +686,7 @@ export function Home() {
               {...(weatherData.length > 0 ? { weatherData } : {})}
             />
 
+<<<<<<< HEAD
             {/* Summary Banner */}
             <SummaryBanner 
               summary={activeSummary}
@@ -434,6 +694,27 @@ export function Home() {
               type={selectedCabang === "Semua Cabang" ? "global" : "branch"}
               branchName={selectedCabang !== "Semua Cabang" ? selectedCabang : undefined}
             />
+=======
+            {/* BMKG Warning Map */}
+            <WeatherWarningMap selectedCabang={selectedCabang} />
+
+            {/* Global AI Summary (Placeholder for now) */}
+            <div className="border-b border-[#d4e8d4] bg-[#f7fbf7] px-4 sm:px-6 lg:px-8 py-8">
+              <div className="flex items-center gap-2 mb-6">
+                <h2 className="text-xl md:text-2xl font-black text-[#1e5023] tracking-wide"
+                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                  RINGKASAN AI SEMUA CABANG SPIL
+                </h2>
+                <div className="h-5 w-1 bg-[#3A9542] rounded-full ml-1" />
+              </div>
+
+              <div className="pb-4">
+                <AIBox
+                  summary="Ringkasan AI belum tersedia. Ringkasan keseluruhan akan muncul setelah proses summarization berjalan."
+                />
+              </div>
+            </div>
+>>>>>>> origin/DesignFinal
 
             {/* Filter Toggle Bar */}
             <div
@@ -451,7 +732,10 @@ export function Home() {
                   Filter & Pencarian
                 </span>
                 {activeFilterCount > 0 && (
-                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#3A9542] text-white text-xs font-bold">
+                  <span
+                    className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#3A9542] text-white text-xs font-bold"
+                    style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", paddingTop: "1px" }}
+                  >
                     {activeFilterCount}
                   </span>
                 )}
@@ -490,11 +774,9 @@ export function Home() {
             >
               <div className="p-4 sm:p-6 bg-white">
                 <FilterSection
-                  selectedCabang={selectedCabang}
                   selectedCategories={selectedCategories}
                   articlesPerPage={articlesPerPage}
                   perPageOptions={perPageOptions}
-                  onCabangChange={handleCabangChange}
                   onCategoryToggle={handleCategoryToggle}
                   onCategoryReset={handleCategoryReset}
                   onPerPageChange={handlePerPageChange}

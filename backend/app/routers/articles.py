@@ -30,6 +30,8 @@ async def list_articles(
     tag: Optional[str] = None,
     status: Optional[str] = None,
     summary_status: Optional[str] = 'done',  # Default to 'done' so we only show summarized articles
+    sort_by: Optional[str] = Query(None, description="Sort field, e.g., 'spil_relevance' or 'published_at'"),
+    spil_relevant: Optional[bool] = Query(None, description="Filter by SPIL relevance (true = relevant only)"),
     local_first: bool = Query(True, description="If true and branch_id is set, prioritize local branch articles"),
     db: Session = Depends(get_db),
 ):
@@ -43,6 +45,7 @@ async def list_articles(
     - **source_id**: Filter by source
     - **tag**: Filter by tag (Weather, Industry, Policy, Economy)
     - **status**: Filter by scrape status (pending, done, failed)
+    - **sort_by**: Field to sort by, e.g. "spil_relevance" (descending)
     """
     query = select(Article).where(Article.scrape_status == ScrapeStatus.DONE)
     count_query = select(func.count(Article.id)).where(
@@ -76,13 +79,18 @@ async def list_articles(
             query = query.where(Article.summary_status != SummaryStatus.DONE)
             count_query = count_query.where(Article.summary_status != SummaryStatus.DONE)
 
+    # Sort by SPIL relevance when filter is active (shows all articles, highest score first)
+    if spil_relevant:
+        if not sort_by:
+            sort_by = 'spil_relevance'
+
     # Get total count
     total = db.execute(count_query).scalar() or 0
 
     # Apply pagination with priority sorting
     offset = (page - 1) * page_size
     
-    if branch_id and local_first:
+    if branch_id and local_first and not sort_by:
         # Priority sorting: local branch first, then published_at desc
         # Use case expression to sort: 0 for matching branch (first), 1 for others
         from sqlalchemy import case
@@ -91,6 +99,14 @@ async def list_articles(
             else_=1
         )
         query = query.order_by(priority, Article.published_at.desc().nullslast())
+    elif sort_by == 'spil_relevance':
+        # Sort by SPIL relevance score inside the JSONB field
+        # We cast the extracted JSON text to Float (handles "0.0" unlike Integer)
+        from sqlalchemy import Float, cast
+        query = query.order_by(
+            cast(Article.summary_json['spil_relevance', 'score'].astext, Float).desc().nullslast(),
+            Article.published_at.desc().nullslast()
+        )
     else:
         query = query.order_by(Article.published_at.desc().nullslast())
     

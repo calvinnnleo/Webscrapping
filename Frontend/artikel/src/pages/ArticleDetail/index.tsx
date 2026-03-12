@@ -10,17 +10,7 @@ import { InfoBox, AIBox, MetaBar } from "./components";
 import { RelatedArticles } from "./SectionComponents";
 import { WeatherBanner } from "@/components/sections/WeatherBanner";
 
-/** Fungsi untuk mapping deskripsi cuaca dari BMKG */
-function mapCondition(desc: string | null): string {
-  if (!desc) return "Cerah";
-  const d = desc.toLowerCase();
-  if (d.includes("hujan") || d.includes("rain")) return "Hujan Ringan";
-  if (d.includes("berawan") || d.includes("cloud")) return "Cerah Berawan";
-  if (d.includes("cerah") || d.includes("clear")) return "Cerah";
-  if (d.includes("kabut") || d.includes("fog")) return "Berawan";
-  if (d.includes("badai") || d.includes("storm")) return "Hujan Ringan";
-  return "Cerah Berawan";
-}
+
 
 const STYLE = `
   @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap');
@@ -117,7 +107,7 @@ export function ArticleDetail() {
           list.map((w) => ({
             location: w.city || w.branch_id,
             temperature: w.temperature ?? 30,
-            condition: mapCondition(w.weather_desc),
+            condition: w.weather_desc || "Cerah",
             humidity: w.humidity ?? 75,
             wind: w.wind_speed ?? 0,
           }))
@@ -140,9 +130,28 @@ export function ArticleDetail() {
 
   const relatedArticlesFallback = relatedArticles;
 
+  const formatSource = (sourceId?: string, cabang?: string) => {
+    if (!sourceId) return cabang ? `Prokal — ${cabang}` : "Pusat";
+    return sourceId
+      .split(/[_-]/)
+      .map((w) => {
+        const lower = w.toLowerCase();
+        if (lower === 'kaltim') return 'Kaltim';
+        if (lower === 'bpp') return 'Balikpapan';
+        if (lower === 'mks') return 'Makassar';
+        if (lower === 'mdn') return 'Medan';
+        return w.charAt(0).toUpperCase() + lower.slice(1);
+      })
+      .join(' ');
+  };
+
   const infoItems = [
     { label: "Cabang", value: article.cabang },
+<<<<<<< HEAD
     { label: "Sumber", value: article.source_id || article.cabang, url: article.url },
+=======
+    { label: "Sumber", value: formatSource(article.source_id, article.cabang) },
+>>>>>>> origin/DesignFinal
     {
       label: "Diterbitkan",
       value: new Date(article.publishedAt).toLocaleDateString("id-ID", {
@@ -166,10 +175,20 @@ export function ArticleDetail() {
       >
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center gap-6">
           <button
+<<<<<<< HEAD
             onClick={() => navigate(-1)}
+=======
+            onClick={() => {
+              if (window.history.state && window.history.state.idx > 0) {
+                navigate(-1);
+              } else {
+                navigate("/?page=1", { state: { scrollToSection: "articles" } });
+              }
+            }}
+>>>>>>> origin/DesignFinal
             className="border border-[#3A9542] text-[#3A9542] font-bold text-xs tracking-widest uppercase px-5 py-2 bg-transparent transition-all duration-300 hover:bg-[#3A9542] hover:text-white"
           >
-            ← Back
+            Back
           </button>
           <div className="flex items-center gap-2 text-sm font-medium text-[#6b7c6b]">
             <a href="/" className="text-[#3A9542] hover:text-[#3A9542] transition">
@@ -185,15 +204,44 @@ export function ArticleDetail() {
         <MetaBar article={article} />
         <div className="border-t border-[#d4e8d4] mb-7" />
 
-        <div className="flex gap-5 mb-10">
-          <div className="w-1.5 flex-shrink-0 mt-2 bg-gradient-to-b from-[#3A9542] to-[#5cb85c] rounded" style={{ minHeight: "80px" }} />
-          <h1 className="text-5xl md:text-6xl font-black leading-[1.1] tracking-tight text-[#1a1f1a]">
+        <div className="flex gap-4 sm:gap-5 mb-8 sm:mb-10">
+          <div className="w-1.5 flex-shrink-0 mt-1.5 sm:mt-2 bg-gradient-to-b from-[#3A9542] to-[#5cb85c] rounded" style={{ minHeight: "60px" }} />
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black leading-[1.2] lg:leading-[1.1] tracking-tight text-[#1a1f1a]">
             {article.title}
           </h1>
         </div>
 
         <InfoBox items={infoItems} />
+<<<<<<< HEAD
         <AIBox summary={article.summary} summaryJson={article.summaryJson} summaryStatus={article.summaryStatus} />
+=======
+        <AIBox summary={article.summary} summary_json={article.summary_json} summarizedAt={article.summarized_at} />
+
+        {/* BUTTON LIHAT KONTEN ASLI (DI ATAS KONTEN ASLI) */}
+        {article.url && (
+          <div className="flex mb-8">
+            <a
+              href={article.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-3 bg-[#3A9542] text-white border-2 border-[#3A9542] font-black text-xs md:text-sm tracking-widest uppercase px-6 py-2.5 transition-all duration-300 hover:bg-[#2a7030] hover:border-[#2a7030] hover:shadow-lg hover:-translate-y-0.5 rounded-lg"
+            >
+              Lihat Konten Asli
+            </a>
+          </div>
+        )}
+
+        <ContentRenderer
+          blocks={
+            article.content
+              ? article.content
+                .split(/\n+/)
+                .filter((p) => p.trim() !== "")
+                .map((text) => ({ type: "paragraph", content: text } as any))
+              : []
+          }
+        />
+>>>>>>> origin/DesignFinal
 
         <div className="text-center mb-10 mt-20">
           <span className="tag-strip inline-block bg-[#3A9542] text-white px-3 py-0.5 text-xs font-bold tracking-widest uppercase mb-3">
@@ -217,6 +265,7 @@ export function ArticleDetail() {
         </div>
 
         <RelatedArticles articles={relatedArticlesFallback} cabang={article.cabang} />
+<<<<<<< HEAD
 
         <div className="text-center mt-16 pt-10 border-t-[3px] border-[#e8f5e9]">
           <button
@@ -226,6 +275,8 @@ export function ArticleDetail() {
             ← Kembali ke Artikel
           </button>
         </div>
+=======
+>>>>>>> origin/DesignFinal
       </div>
 
       <ScrollToTopButton />

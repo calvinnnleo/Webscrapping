@@ -6,6 +6,5 @@ export const categories = [
     "Policy",
     "Economy",
     "Industry",
-    "Government",
-    "Logistic & Shipping",
+    "Relevan SPIL",
 ];

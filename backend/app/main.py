@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import sys
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -74,9 +75,26 @@ async def lifespan(app: FastAPI):
         engine.dispose()
     except Exception as e:
         print(f"Warning: Could not perform startup cleanup: {e}")
-    
+
+    # Start background weather sync (pre-fetches BMKG data every 30 min)
+    sync_task = None
+    try:
+        from .weather_sync import start_weather_sync
+        sync_task = asyncio.create_task(start_weather_sync())
+        print("✅ Background weather sync task started (interval: 30 min)")
+    except Exception as e:
+        print(f"Warning: Could not start weather sync: {e}")
+
     yield
     
+    # Shutdown background weather sync
+    if sync_task is not None:
+        sync_task.cancel()
+        try:
+            await sync_task
+        except asyncio.CancelledError:
+            pass
+
     # Shutdown scheduler
     if ENABLE_SCHEDULER and hasattr(app.state, "scheduler"):
         app.state.scheduler.shutdown()

@@ -1,10 +1,13 @@
 import type { BranchWeather, WeatherData } from "@/types/Weather";
 
+// Balikpapan (Klandasan Ilir, Kecamatan Balikpapan Kota): 64.71.06.1004
+// Makassar (Bontomarannu Kec. Mariso ): 73.71.01.1001
+// Medan (Medan Tenggara, Kecamatan Medan Denai): 12.71.04.1006
 // Mapping nama cabang ke kode wilayah BMKG (kept for reference, but not used for fetching anymore)
 export const CITY_CODES: { [key: string]: string } = {
-  "Balikpapan": "6472010009",
-  "Makassar": "7371010001",
-  "Medan": "1275011001",
+  "Balikpapan": "64.71.04.1004",
+  "Makassar": "73.71.05.1003",
+  "Medan": "12.71.20.1004",
 };
 
 // Start using Backend API

@@ -19,9 +19,11 @@ export interface Article {
   author?: string;       // Article author
   image?: string;        // Article cover image / thumbnail
   url?: string;          // Original article URL
+  summary_json?: any;    // Complete structured AI summary
   source_id?: string;
   tags?: string[];       // All tags including categories (array for multiple categories)
   related_sources?: { sources: RelatedSource[] }; // Duplicate articles
+  summarized_at?: string;
 }
 
 
@@ -44,9 +46,9 @@ export interface ApiArticle {
   detected_location: string | null;
   source_id: string;
   branch_id: string;
-  scrape_status: string;
   summary_status: string;
   related_sources: { sources: RelatedSource[] } | null;
+  summarized_at: string | null;
 }
 
 
@@ -114,8 +116,10 @@ export function mapApiArticle(api: ApiArticle): Article {
     author: api.author || undefined,
     image: api.thumbnail_url || undefined,
     url: api.url,
+    summary_json: api.summary_json,
     source_id: api.source_id,
     tags: api.tags || [],                    // All tags as array (includes categories)
     related_sources: api.related_sources || undefined,
+    summarized_at: api.summarized_at || undefined,
   };
 }
