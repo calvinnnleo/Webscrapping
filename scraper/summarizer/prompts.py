@@ -47,8 +47,12 @@ JUDUL: {title}
 {context_str}
 {content_snippet}
 
-JSON: {{"summary":"Ringkasan 30-40 kata","key_points":["Poin 1","Poin 2","Poin 3"],"spil_score":0.0,"spil_score_reason":"alasan maks 15 kata","tags":["tag1"]}}
-spil_score: 0.0-1.0 (relevansi SPIL). spil_score_reason: Alasan singkat (maks 15 kata) memberikan skor tsb. key_points: 3 poin penting singkat."""
+JSON: {{"summary":"Ringkasan cepat (30-40 kata)","key_points":["Poin 1","Poin 2","Poin 3"],"spil_score":0.0,"spil_score_reason":"alasan maks 15 kata (jika skor > 0)","tags":["tag1"]}}
+ATURAN PENTING:
+- summary: Ringkasan cepat.
+- key_points: TEPAT 3 poin penting singkat.
+- spil_score: 0.0 sampai 1.0 (tingkat relevansi artikel thd bisnis SPIL).
+- spil_score_reason: Jika spil_score = 0.0, kosongkan field ini (""). Jika > 0.0, berikan alasan relevansinya."""
 
 
 def build_batch_article_prompt(
@@ -77,8 +81,13 @@ def build_batch_article_prompt(
 
 {articles_block}
 
-JSON array: {{"results":[{{"article_id":<ID>,"summary":"Ringkasan 30-40 kata","key_points":["Poin 1","Poin 2","Poin 3"],"spil_score":0.0,"spil_score_reason":"alasan maks 15 kata","tags":["tag"]}}]}}
-spil_score: 0.0-1.0 (relevansi SPIL). spil_score_reason: Alasan singkat (maks 15 kata) memberikan skor tsb. key_points: 3 poin penting singkat. Harus {len(articles)} hasil."""
+JSON array: {{"results":[{{"article_id":<ID>,"summary":"Ringkasan cepat (30-40 kata)","key_points":["Poin 1","Poin 2","Poin 3"],"spil_score":0.0,"spil_score_reason":"alasan maks 15 kata (jika skor > 0)","tags":["tag"]}}]}}
+ATURAN PENTING:
+- Harus {len(articles)} hasil.
+- summary: Ringkasan cepat.
+- key_points: TEPAT 3 poin penting singkat.
+- spil_score: 0.0 sampai 1.0 (tingkat relevansi artikel thd bisnis SPIL).
+- spil_score_reason: Jika spil_score = 0.0, kosongkan field ini (""). Jika > 0.0, berikan alasan relevansinya."""
 
 
 def build_branch_summary_prompt(

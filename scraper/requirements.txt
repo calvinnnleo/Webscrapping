@@ -80,3 +80,4 @@ sentence-transformers>=2.6.0
 # Topic Clustering (TF-IDF)
 # =========================
 scikit-learn>=1.4.0
+xmltodict>=0.13.0

@@ -55,3 +55,7 @@ env/
 # Node (if frontend added later)
 # ================================
 node_modules/
+
+# Database Dumps
+99_final_data_dump.sql
+backend_logs.txt

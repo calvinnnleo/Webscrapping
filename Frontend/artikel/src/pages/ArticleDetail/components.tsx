@@ -67,20 +67,25 @@ const AIBox = ({ summary, summary_json, summarizedAt }: { summary: string; summa
               </div>
             )}
 
-            {/* SPIL Relevance & Evidence */}
-            {summary_json.spil_relevance && (
+            {/* SPIL Relevance & Evidence (supports old and new format) */}
+            {(summary_json.spil_relevance || summary_json.spil_score != null) && (
               <div className="bg-[#1a1f1a]/30 rounded-xl p-5 sm:p-6 border border-[#3A9542]/50">
                 <div className="flex flex-wrap items-center gap-3 mb-4">
                   <h3 className="text-yellow-400 bg-yellow-400/10 px-3 py-1 rounded text-xs font-bold uppercase inline-block">Relevansi SPIL</h3>
-                  <span className="text-xs sm:text-sm font-bold text-white bg-[#3A9542] px-2 py-0.5 rounded">Skor: {summary_json.spil_relevance.score}/100</span>
-                  {summary_json.spil_relevance.band && (
+                  {summary_json.spil_relevance && (
+                    <span className="text-xs sm:text-sm font-bold text-white bg-[#3A9542] px-2 py-0.5 rounded">Skor: {summary_json.spil_relevance.score}/100</span>
+                  )}
+                  {summary_json.spil_score != null && (
+                    <span className="text-xs sm:text-sm font-bold text-white bg-[#3A9542] px-2 py-0.5 rounded">Skor: {summary_json.spil_score}</span>
+                  )}
+                  {summary_json.spil_relevance?.band && (
                     <span className="text-xs sm:text-sm font-bold text-[#1a1f1a] bg-yellow-400 px-2 py-0.5 rounded uppercase">{summary_json.spil_relevance.band}</span>
                   )}
                 </div>
-                {summary_json.spil_relevance.evidence && (
+                {(summary_json.spil_relevance?.evidence || summary_json.spil_score_reason) && (
                   <div className="flex gap-3 text-green-50 leading-relaxed text-xs sm:text-sm">
                     <span className="text-yellow-400 mt-0.5 text-sm">★</span>
-                    <span>{summary_json.spil_relevance.evidence}</span>
+                    <span>{summary_json.spil_score_reason || summary_json.spil_relevance?.evidence}</span>
                   </div>
                 )}
               </div>

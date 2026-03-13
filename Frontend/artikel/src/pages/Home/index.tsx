@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation, Link, useSearchParams } from "react-router-dom";
 import type { Article } from "@/types/Article";
-import { fetchArticles, fetchWeatherAll } from "@/services/articleService";
+import { fetchArticles, fetchWeatherAll, fetchGlobalSummaries, fetchBranchSummaries, type AggregatedSummary } from "@/services/articleService";
 import { ArticleResults } from "@/components/articles/ArticleResults";
 import { WeatherBanner } from "@/components/sections/WeatherBanner";
 import { WeatherWarningMap } from "@/components/WeatherWarningMap";
@@ -11,7 +11,7 @@ import { FilterSection } from "@/components/sections/FilterSection";
 import { SearchSection } from "@/components/sections/SearchSection";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 import { cabangList } from "@/constants/cabang";
-import { AIBox } from "@/pages/ArticleDetail/components";
+import { SummaryBanner } from "@/components/sections/SummaryBanner";
 
 
 
@@ -119,7 +119,7 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
                   background: "linear-gradient(135deg, rgba(0,0,0,0.03) 0%, rgba(0,0,0,0.06) 100%)"
                 }}
               >
-                {/* Number fixed at top left */}
+                {/* Subtle Background & Number */}
                 <div
                   className="diag-number absolute top-4 left-6 z-20"
                   style={{
@@ -131,19 +131,8 @@ function DiagonalTop5({ topArticles, onScrollToArticles }: { topArticles: Articl
                   {String(index + 1)}
                 </div>
 
-                {/* Subtle Background Image */}
-                {article.image && (
-                  <div
-                    className="absolute inset-0 z-0 pointer-events-none mix-blend-overlay opacity-30"
-                  >
-                    <img
-                      src={article.image}
-                      alt=""
-                      className="w-full h-full object-cover filter grayscale"
-                      onError={(e) => (e.target as HTMLImageElement).style.display = 'none'}
-                    />
-                  </div>
-                )}
+                {/* Animated Background Gradient instead of Image */}
+                <div className="absolute inset-0 z-0 bg-gradient-to-br from-white via-green-50/10 to-[#3A9542]/5 opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
 
                 <h3 className="diag-title mb-6 mt-8 relative z-10">{article.title}</h3>
 
@@ -465,6 +454,25 @@ export function Home() {
       .catch(() => { });
   }, []);
 
+  // ── Backend: AI Summary (Global or Branch depending on selectedCabang) ──
+  const [aiSummary, setAiSummary] = useState<AggregatedSummary | null>(null);
+  const [isAiLoading, setIsAiLoading] = useState(false);
+
+  useEffect(() => {
+    setIsAiLoading(true);
+    if (selectedCabang === "Semua Cabang") {
+      fetchGlobalSummaries(1).then(res => {
+        setAiSummary(res.length > 0 ? res[0] : null);
+        setIsAiLoading(false);
+      }).catch(() => setIsAiLoading(false));
+    } else {
+      fetchBranchSummaries(selectedCabang, 1).then(res => {
+        setAiSummary(res.length > 0 ? res[0] : null);
+        setIsAiLoading(false);
+      }).catch(() => setIsAiLoading(false));
+    }
+  }, [selectedCabang]);
+
   const scrollToArticles = () => {
     articlesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -598,19 +606,12 @@ export function Home() {
 
             {/* Global AI Summary (Placeholder for now) */}
             <div className="border-b border-[#d4e8d4] bg-[#f7fbf7] px-4 sm:px-6 lg:px-8 py-8">
-              <div className="flex items-center gap-2 mb-6">
-                <h2 className="text-xl md:text-2xl font-black text-[#1e5023] tracking-wide"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-                  RINGKASAN AI SEMUA CABANG SPIL
-                </h2>
-                <div className="h-5 w-1 bg-[#3A9542] rounded-full ml-1" />
-              </div>
-
-              <div className="pb-4">
-                <AIBox
-                  summary="Ringkasan AI belum tersedia. Ringkasan keseluruhan akan muncul setelah proses summarization berjalan."
-                />
-              </div>
+              <SummaryBanner 
+                 summary={aiSummary} 
+                 isLoading={isAiLoading} 
+                 type={selectedCabang === "Semua Cabang" ? "global" : "branch"} 
+                 branchName={selectedCabang !== "Semua Cabang" ? selectedCabang : undefined} 
+              />
             </div>
 
             {/* Filter Toggle Bar */}

@@ -14,21 +14,8 @@ export function ArticleCard({ article }: Props) {
     <Link to={`/article/${article.slug}`} className="group h-full block">
       <div className="h-full border border-gray-100 rounded-xl shadow-[10px_10px_0_rgba(58,149,66,0.12)] hover:-translate-y-2 transition-all duration-500 bg-white flex flex-col relative overflow-hidden">
 
-        {/* THUMBNAIL IMAGE */}
-        {article.image && (
-          <div className="w-full h-48 sm:h-52 overflow-hidden bg-gray-50 flex-shrink-0 border-b border-gray-50">
-            <img
-              src={article.image}
-              alt={article.title}
-              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 bg-gray-100"
-              onError={(e) => {
-                const target = e.target as HTMLImageElement;
-                target.style.display = 'none';
-                if (target.parentElement) target.parentElement.style.display = 'none';
-              }}
-            />
-          </div>
-        )}
+        {/* Decorative Hover Ring */}
+        <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-[#3A9542]/10 to-transparent rounded-full -mr-16 -mt-16 transition-transform duration-700 group-hover:scale-150 pointer-events-none" />
 
         <div className="flex-1 p-5 sm:p-6 flex flex-col z-10">
           {/* 1. TOP METADATA (Cabang & Status Kunjungan) */}

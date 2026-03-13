@@ -8,7 +8,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: 6969
+      POSTGRES_PASSWORD: 12345
       POSTGRES_DB: webscrap
     ports:
       - "5432:5432"
@@ -16,6 +16,7 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./database/webscrap.sql:/docker-entrypoint-initdb.d/01-schema.sql
       - ./database/02-seed.sql:/docker-entrypoint-initdb.d/02-seed.sql
+      - ./database/99_final_data_dump.sql:/docker-entrypoint-initdb.d/99_final_data_dump.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d webscrap"]
       interval: 10s
@@ -35,7 +36,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://postgres:6969@db:5432/webscrap
+      DATABASE_URL: postgresql://postgres:12345@db:5432/webscrap
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       LLM_TOKEN_LIMIT: ${LLM_TOKEN_LIMIT:-50000}
