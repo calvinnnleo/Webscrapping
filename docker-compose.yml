@@ -11,7 +11,7 @@ services:
       POSTGRES_PASSWORD: 12345
       POSTGRES_DB: webscrap
     ports:
-      - "5432:5432"
+      - "5439:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./database/webscrap.sql:/docker-entrypoint-initdb.d/01-schema.sql
